@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="メモ">
+<meta name="theme-color" content="#f6f6f3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>メモ</title>
+<style>
+  :root{
+    --bg:#f6f6f3; --surface:#ffffff; --text:#1d1d1f; --muted:#8a8a8e;
+    --line:#e6e6e2; --accent:#3366e6; --accent-soft:#e8eefc; --danger:#d93b3b; --fav:#f2a900; --pin:#5b6b86;
+    --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    overscroll-behavior:none}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  input,textarea{font:inherit;color:inherit}
+  .view{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+  .hidden{display:none!important}
+  .empty{text-align:center;color:var(--muted);margin-top:80px;font-size:15px;line-height:1.8}
+
+  /* ---- 一覧 ---- */
+  .top{padding:calc(var(--safe-top) + 14px) 18px 8px;display:flex;align-items:center;justify-content:space-between}
+  .top h1{margin:0;font-size:30px;font-weight:700;letter-spacing:.02em;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .top .btns{display:flex;gap:2px}
+  #listView.secret{background:#eeeef3}
+  #listView.secret .top h1{color:#3d3d55}
+  .icon-btn{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;color:var(--muted);flex:none}
+  .icon-btn:active{background:#ececE8}
+  .search{margin:4px 16px 8px;display:flex;align-items:center;gap:8px;background:#ebebE7;border-radius:12px;padding:0 12px;height:40px}
+  .search input{flex:1;border:0;background:none;outline:none;font-size:16px;height:100%}
+  .search svg{flex:none;color:var(--muted)}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;height:32px;padding:0 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line);
+    font-size:14px;display:flex;align-items:center;gap:4px;white-space:nowrap}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .chip .count{opacity:.6;font-size:12px}
+  .banner{margin:0 16px 10px;background:#fff7e0;border:1px solid #f3dd9a;border-radius:12px;padding:10px 8px 10px 14px;
+    display:flex;align-items:center;gap:8px;font-size:14px}
+  .banner .msg{flex:1;line-height:1.4}
+  .banner .go{color:var(--accent);font-weight:600;padding:6px 8px}
+  .banner .x{width:32px;height:32px;color:var(--muted);font-size:18px}
+  .list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(var(--safe-bottom) + 100px)}
+  .row{position:relative;margin-bottom:10px;border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .act{position:absolute;top:0;bottom:0;width:76px;color:#fff;font-size:12px;font-weight:600;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:4px;opacity:0}
+  .act.pin{left:0;background:var(--pin)}
+  .act.fav{left:76px;background:var(--fav)}
+  .act.hide{right:76px;background:#4a4a52}
+  .act.del{right:0;background:var(--danger)}
+  .row.show-r .act.pin,.row.show-r .act.fav,.row.show-l .act.hide,.row.show-l .act.del{opacity:1}
+  .card{position:relative;display:block;width:100%;text-align:left;background:var(--surface);padding:14px 16px;cursor:pointer;
+    touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:14px}
+  .card:active{background:#f7f7f4}
+  .card .title{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+  .card .title span.t{overflow:hidden;text-overflow:ellipsis}
+  .card .snippet{font-size:14px;color:var(--muted);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+  .card .meta{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .date{font-size:12px;color:var(--muted);margin-right:4px}
+  .tag{font-size:12px;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:2px 8px}
+  .star{color:var(--fav);flex:none}
+  .pinmark{color:var(--pin);flex:none;display:flex}
+  .fab{position:fixed;right:20px;bottom:calc(var(--safe-bottom) + 24px);width:60px;height:60px;border-radius:30px;
+    background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(51,102,230,.35)}
+  .fab:active{transform:scale(.95)}
+
+  /* ---- 編集 ---- */
+  .bar{padding:calc(var(--safe-top) + 6px) 6px 6px;display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--line);background:var(--bg)}
+  .back{display:flex;align-items:center;gap:2px;color:var(--accent);font-size:17px;padding:8px 8px;border-radius:10px;flex:none}
+  .bar-title{flex:1;text-align:center;font-size:16px;font-weight:600}
+  .status{flex:1;text-align:center;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden}
+  .tool{color:var(--accent)}
+  .tagrow{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 6px;align-items:center;background:var(--bg)}
+  .etag{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--accent);background:var(--accent-soft);
+    border-radius:8px;padding:4px 6px 4px 10px}
+  .etag button{width:20px;height:20px;border-radius:10px;display:grid;place-items:center;color:var(--accent);font-size:16px;line-height:1}
+  .tag-input{border:1px dashed #c9c9c4;border-radius:8px;padding:4px 10px;font-size:16px;width:120px;background:transparent;outline:none}
+  .tag-input:focus{border-color:var(--accent);border-style:solid;background:#fff}
+  .suggest{display:flex;gap:6px;overflow-x:auto;padding:0 16px 10px;scrollbar-width:none;background:var(--bg);align-items:center}
+  .suggest::-webkit-scrollbar{display:none}
+  .suggest .lbl{flex:none;font-size:12px;color:var(--muted)}
+  .suggest button{flex:none;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;color:#555}
+  #blocks{position:relative;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--surface);padding:10px 0 calc(var(--safe-bottom) + 30px)}
+  textarea.tb{display:block;width:100%;border:0;outline:none;resize:none;background:transparent;padding:6px 18px;
+    font-size:17px;line-height:1.7;overflow:hidden;min-height:2.6em}
+  textarea.tb.last{min-height:45vh}
+  /* 文章の表示状態（リンクを押せる）。入力欄と同じ寸法にしてタップ時にずれないようにする */
+  .tv{padding:6px 18px;font-size:17px;line-height:1.7;white-space:pre-wrap;word-break:break-word;min-height:2.6em;cursor:text}
+  .tv.last{min-height:45vh}
+  .tv.ph{color:#c4c4c6}
+  .tv a,.tview a{color:var(--accent);text-decoration:underline;word-break:break-all}
+  .clink{flex:none;width:32px;height:32px;border-radius:16px;display:grid;place-items:center;color:var(--accent);background:var(--accent-soft)}
+  /* 画像は文章とは別の層に自由に置く */
+  .flayer{position:absolute;left:0;top:0;width:100%;height:0;z-index:5}
+  .fimg{position:absolute;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .fclip{position:relative;width:100%;height:100%;overflow:hidden;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.14);background:#ececE8}
+  .fclip img{position:absolute;max-width:none;-webkit-user-drag:none;pointer-events:none}
+  .fimg.sel{touch-action:none;z-index:2}
+  .fimg.sel .fclip{outline:3px solid var(--accent);outline-offset:2px}
+  .fh{position:absolute;right:-15px;bottom:-15px;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid var(--accent);touch-action:none}
+  .ftools{position:absolute;left:50%;top:calc(100% + 14px);transform:translateX(-50%);display:flex;gap:2px;
+    background:rgba(30,30,30,.92);border-radius:10px;padding:4px;white-space:nowrap}
+  .ftools button{color:#fff;font-size:13px;padding:8px 10px;border-radius:7px}
+  .ftools button.red{color:#ff8a80}
+  /* トリミング画面 */
+  .crop{position:fixed;inset:0;z-index:45;background:#111;display:flex;flex-direction:column;color:#fff}
+  .crop-bar{display:flex;justify-content:space-between;align-items:center;padding:calc(var(--safe-top) + 8px) 8px 8px}
+  .crop-bar button{color:#fff;font-size:16px;padding:8px 10px}
+  .crop-bar #cropDone{color:#ffd60a;font-weight:600}
+  .crop-stage{flex:1;position:relative;overflow:hidden;touch-action:none}
+  #cropImg{position:absolute;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+  .crop-box{position:absolute;border:1.5px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.58);touch-action:none;
+    background-image:linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),
+      linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35));
+    background-size:1px 100%,1px 100%,100% 1px,100% 1px;background-position:33.33% 0,66.66% 0,0 33.33%,0 66.66%;background-repeat:no-repeat}
+  .crop-box .h{position:absolute;width:34px;height:34px}
+  .crop-box .h::before{content:'';position:absolute;width:22px;height:22px;border:0 solid #fff}
+  .h.tl{left:-8px;top:-8px}.h.tl::before{left:4px;top:4px;border-left-width:4px;border-top-width:4px}
+  .h.tr{right:-8px;top:-8px}.h.tr::before{right:4px;top:4px;border-right-width:4px;border-top-width:4px}
+  .h.bl{left:-8px;bottom:-8px}.h.bl::before{left:4px;bottom:4px;border-left-width:4px;border-bottom-width:4px}
+  .h.br{right:-8px;bottom:-8px}.h.br::before{right:4px;bottom:4px;border-right-width:4px;border-bottom-width:4px}
+  .crop-foot{display:flex;justify-content:center;padding:10px 12px calc(var(--safe-bottom) + 16px)}
+  .crop-foot button{color:#fff;font-size:15px;padding:8px 14px;border-radius:8px;background:rgba(255,255,255,.12)}
+  .card.has-thumb{padding-right:78px}
+  .thumb{position:absolute;right:12px;top:12px;width:54px;height:54px;object-fit:cover;border-radius:8px;background:#ececE8}
+  .viewer{position:fixed;inset:0;background:#000;z-index:40;display:flex;align-items:center;justify-content:center}
+  .viewer img{max-width:100%;max-height:100%;object-fit:contain}
+  .viewer button{position:absolute;top:calc(var(--safe-top) + 10px);right:14px;width:40px;height:40px;border-radius:20px;
+    background:rgba(255,255,255,.2);color:#fff;font-size:22px}
+  .blk{margin:6px 14px;border:1px solid var(--line);border-radius:12px;padding:4px 10px 8px;background:#fcfcfa}
+  .bh{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);padding:2px 0 2px 2px}
+  .bx{width:30px;height:30px;border-radius:15px;color:var(--muted);font-size:18px}
+  .ci{display:flex;align-items:center;gap:10px;min-height:42px}
+  .cb{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid #c4c4c0;display:grid;place-items:center;background:#fff;color:#fff}
+  .cb svg{opacity:0}
+  .ci.done .cb{background:var(--accent);border-color:var(--accent)}
+  .ci.done .cb svg{opacity:1}
+  .cin{flex:1;min-width:0;border:0;outline:none;background:transparent;font-size:17px;padding:6px 0}
+  .ci.done .cin{text-decoration:line-through;color:var(--muted)}
+  .additem{font-size:14px;color:var(--accent);padding:6px 0 2px 34px}
+  .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .blk.editing{border-color:var(--accent);background:#fff}
+  .done{color:#fff;background:var(--accent);border-radius:8px;padding:5px 14px;font-size:14px;font-weight:600}
+  /* 表示モード：表全体を枠に収まるように縮小 */
+  .tfit{position:relative;overflow:hidden;cursor:pointer}
+  .tview{border-collapse:collapse;table-layout:fixed;transform-origin:0 0}
+  .tview td{border:1px solid #dcdcd7;background:#fff;padding:8px 10px;font-size:16px;line-height:1.4;
+    vertical-align:top;white-space:pre-wrap;word-break:break-all}
+  .tview tr:first-child td{background:#eef1f8;font-weight:600}
+  /* 入力モード：普通の大きさで横スクロール */
+  .tedit{border-collapse:collapse;table-layout:fixed}
+  .tedit th{position:relative;height:26px;font-size:11px;font-weight:600;color:var(--muted);background:#f2f2ef;border:1px solid #dcdcd7;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .15s}
+  .tedit th::after{content:'';position:absolute;right:4px;top:7px;bottom:7px;width:2px;border-radius:1px;background:#c8c8c4}
+  .tedit th.rs{background:var(--accent);color:#fff}
+  .tedit th.rs::after{background:#fff}
+  .tedit td{border:1px solid #dcdcd7;padding:0;background:#fff;vertical-align:top}
+  .tedit tr:first-child td{background:#eef1f8}
+  .cell{display:block;width:100%;border:0;outline:none;resize:none;overflow:hidden;background:transparent;
+    font-size:16px;line-height:1.35;padding:8px;word-break:break-all}
+  .tedit tr:first-child .cell{font-weight:600}
+  .cell:focus{background:#f3f6ff}
+  .tops{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .tops button{font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:#fff}
+
+  /* ---- ゴミ箱 ---- */
+  .tlist{flex:1;overflow-y:auto;padding:12px 16px calc(var(--safe-bottom) + 30px)}
+  .tnote{font-size:13px;color:var(--muted);margin:0 2px 12px}
+  .trow{display:flex;align-items:center;gap:6px;background:var(--surface);border-radius:14px;padding:12px 10px 12px 16px;margin-bottom:10px}
+  .tinfo{flex:1;min-width:0}
+  .tinfo .title{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .trow button{flex:none;font-size:14px;padding:8px 10px;border-radius:8px;color:var(--accent);font-weight:600}
+  .trow button.red{color:var(--danger)}
+  .textbtn{color:var(--danger);font-size:15px;padding:8px 10px;flex:none}
+  .textbtn.blue{color:var(--accent);font-weight:600}
+  /* 文字数・全文コピー */
+  .einfo{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px 8px;font-size:12px;color:var(--muted);background:var(--bg)}
+  .einfo button{color:var(--accent);font-size:13px;font-weight:600;padding:4px 2px;flex:none}
+  /* パスワード金庫 */
+  .vlocked{flex:1;display:flex;flex-direction:column;align-items:center;padding:36px 24px;text-align:center;overflow-y:auto}
+  .vicon{width:64px;height:64px;border-radius:20px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+  .vlocked h2{font-size:20px;margin:14px 0 6px}
+  .vlocked p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 18px;max-width:330px}
+  .pw{display:block;width:100%;max-width:340px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;outline:none;background:#fff}
+  .pw:focus{border-color:var(--accent)}
+  .pwerr{color:var(--danger);font-size:13px;min-height:18px;margin:2px 0 8px}
+  .vbtn{width:100%;max-width:340px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;border-radius:12px;padding:13px}
+  .vbtn:disabled{opacity:.6}
+  .vopen{flex:1;display:flex;flex-direction:column;min-height:0}
+  .vopen .search{margin-top:12px}
+  .vlist{flex:1;overflow-y:auto;padding:4px 16px calc(var(--safe-bottom) + 100px)}
+  .vitem{background:#fff;border-radius:14px;padding:12px 10px 12px 16px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+  .vi{flex:1;min-width:0;cursor:pointer}
+  .vi .n{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vi .u{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+  .vitem .cp{flex:none;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:8px 10px}
+  .vfoot{text-align:center;padding:8px}
+  .vlink{color:var(--accent);font-size:14px;padding:8px}
+  .vform{flex:1;overflow-y:auto;padding:16px 16px calc(var(--safe-bottom) + 40px)}
+  .field{margin-bottom:14px}
+  .field .lb{display:block;font-size:12px;color:var(--muted);margin:0 2px 6px}
+  .field input,.field textarea{width:100%;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff;outline:none}
+  .field input:focus,.field textarea:focus{border-color:var(--accent)}
+  .field textarea{min-height:90px;resize:vertical}
+  .vrow{display:flex;gap:6px}
+  .vrow input{flex:1;min-width:0}
+  .vrow button{flex:none;font-size:13px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:10px;padding:0 12px}
+  .vdel{display:block;width:100%;color:var(--danger);font-size:15px;padding:14px;margin-top:20px;background:#fff;border-radius:12px}
+
+  /* ---- シート・トースト ---- */
+  .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:flex-end;z-index:10}
+  .sheet{width:100%;background:var(--surface);border-radius:18px 18px 0 0;padding:10px 16px calc(var(--safe-bottom) + 20px)}
+  .sheet .grab{width:40px;height:5px;border-radius:3px;background:#ddd;margin:0 auto 14px}
+  .sheet h2{font-size:17px;margin:0 0 4px}
+  .sheet p{font-size:13px;color:var(--muted);margin:0 0 14px;line-height:1.6}
+  .row-btn{display:flex;justify-content:space-between;width:100%;text-align:left;padding:14px 4px;border-top:1px solid var(--line);font-size:16px}
+  .row-btn.blue{color:var(--accent)}
+  .row-btn .sub{color:var(--muted);font-size:14px}
+  .pc{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+    padding:calc(var(--safe-top) + 60px) 20px calc(var(--safe-bottom) + 24px);color:#fff;
+    background:rgba(28,30,40,.78);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+  .pc-top{text-align:center}
+  .pc-title{font-size:20px;font-weight:500;margin-bottom:22px}
+  .dots{display:flex;gap:18px;justify-content:center;height:16px}
+  .dots i{width:13px;height:13px;border-radius:50%;border:1.5px solid #fff;display:block}
+  .dots i.on{background:#fff}
+  .dots.shake{animation:shake .4s}
+  @keyframes shake{20%{transform:translateX(-14px)}40%{transform:translateX(12px)}60%{transform:translateX(-8px)}80%{transform:translateX(5px)}}
+  .pc-msg{font-size:14px;min-height:20px;margin-top:18px;opacity:.9;line-height:1.5;max-width:300px}
+  .keys{display:grid;grid-template-columns:repeat(3,78px);gap:16px 26px}
+  .key{width:78px;height:78px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;color:#fff;transition:background .12s}
+  .key:active{background:rgba(255,255,255,.45)}
+  .key b{font-size:34px;font-weight:400;line-height:1}
+  .key small{font-size:10px;letter-spacing:.18em;margin-top:2px;opacity:.85;height:12px}
+  .key.blank{background:none;pointer-events:none}
+  .key.plain{background:none;font-size:16px}
+  .pc-bottom{display:flex;justify-content:space-between;width:100%;max-width:310px}
+  .pc-link{color:#fff;font-size:16px;padding:8px 4px}
+  .toast{position:fixed;left:50%;bottom:calc(var(--safe-bottom) + 100px);transform:translateX(-50%);background:rgba(30,30,30,.9);
+    color:#fff;font-size:14px;padding:10px 16px;border-radius:12px;pointer-events:none;opacity:0;transition:opacity .2s;
+    display:flex;align-items:center;gap:14px;white-space:nowrap;z-index:20}
+  .toast.show{opacity:1}
+  .toast.show.has-act{pointer-events:auto}
+  .toast button{color:#8fb0ff;font-weight:600;padding:4px 2px}
+</style>
+</head>
+<body>
+
+<!-- 一覧 -->
+<section id="listView" class="view">
+  <header class="top">
+    <h1 id="title">メモ</h1>
+    <div class="btns">
+      <button class="icon-btn hidden" id="lockBtn" aria-label="隠しフォルダを閉じる" style="color:#3d3d55">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="メニュー">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <label class="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="search" type="search" placeholder="検索" autocomplete="off">
+  </label>
+  <nav class="chips" id="tagFilter"></nav>
+  <div id="banner"></div>
+  <main class="list" id="list"></main>
+  <button class="fab" id="newBtn" aria-label="新規メモ">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</section>
+
+<!-- 編集 -->
+<section id="editView" class="view hidden">
+  <header class="bar">
+    <button class="back" id="backBtn">
+      <svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2L2 10l8 8"/></svg>
+      メモ
+    </button>
+    <span class="status" id="status"></span>
+    <button class="icon-btn tool" id="ckBtn" aria-label="チェックリストを入れる">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5"/><path d="M4.8 7.6l1.5 1.4 2.3-2.6"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M13.5 7.5h7.5M13.5 17.5h7.5"/></svg>
+    </button>
+    <button class="icon-btn tool" id="tbBtn" aria-label="表を入れる">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.8h18M9 4v16M15 4v16"/></svg>
+    </button>
+    <button class="icon-btn tool" id="imgBtn" aria-label="画像を入れる">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>
+    </button>
+    <button class="icon-btn" id="deleteBtn" aria-label="ゴミ箱へ" style="color:var(--danger)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+    </button>
+  </header>
+  <div class="tagrow" id="tagRow"></div>
+  <div class="suggest hidden" id="suggest"></div>
+  <div class="einfo"><span id="count"></span><button id="copyAll">全文コピー</button></div>
+  <div id="blocks"></div>
+  <input type="file" id="imgFile" accept="image/*" multiple class="hidden">
+</section>
+
+<!-- ゴミ箱 -->
+<section id="trashView" class="view hidden">
+  <header class="bar">
+    <button class="back" id="trashBack">
+      <svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2L2 10l8 8"/></svg>
+      メモ
+    </button>
+    <span class="bar-title">ゴミ箱</span>
+    <button class="textbtn" id="emptyTrash">空にする</button>
+  </header>
+  <div class="tlist">
+    <p class="tnote">削除したメモは30日後に自動で完全に削除されます。</p>
+    <div id="trashList"></div>
+  </div>
+</section>
+
+<!-- パスワード金庫 -->
+<section id="vaultView" class="view hidden">
+  <header class="bar">
+    <button class="back" id="vaultBack"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2L2 10l8 8"/></svg> メモ</button>
+    <span class="bar-title">パスワード金庫</span>
+    <button class="icon-btn hidden" id="vaultLock" aria-label="鍵をかける" style="color:var(--accent)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></button>
+  </header>
+  <div id="vaultLocked" class="vlocked">
+    <div class="vicon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></div>
+    <h2 id="vlTitle"></h2>
+    <p id="vlMsg"></p>
+    <input type="password" id="vp1" class="pw" placeholder="マスターパスワード" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <input type="password" id="vp2" class="pw" placeholder="もう一度入力" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <div class="pwerr" id="vpErr"></div>
+    <button class="vbtn" id="vpOk"></button>
+    <button class="vlink hidden" id="vpCancel">キャンセル</button>
+  </div>
+  <div id="vaultOpen" class="vopen hidden">
+    <label class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="vSearch" type="search" placeholder="サービス名・IDで検索" autocomplete="off">
+    </label>
+    <div id="vList" class="vlist"></div>
+    <button class="fab" id="vAdd" aria-label="追加">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+</section>
+
+<!-- 金庫の項目編集 -->
+<section id="vEditView" class="view hidden">
+  <header class="bar">
+    <button class="textbtn blue" id="veCancel" style="font-weight:400">キャンセル</button>
+    <span class="bar-title" id="veTitle"></span>
+    <button class="textbtn blue" id="veSave">保存</button>
+  </header>
+  <div class="vform">
+    <div class="field"><span class="lb">サービス名</span><input id="veName" placeholder="例：Plugin Alliance" autocomplete="off"></div>
+    <div class="field"><span class="lb">URL</span><input id="veUrl" inputmode="url" placeholder="https://" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <div class="field"><span class="lb">メールアドレス・ID</span><div class="vrow">
+      <input id="veUser" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button data-copy="veUser">コピー</button></div></div>
+    <div class="field"><span class="lb">パスワード</span><div class="vrow">
+      <input id="vePass" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button id="veEye">表示</button><button data-copy="vePass">コピー</button></div>
+      <button class="vlink" id="veGen" style="padding-left:2px">強いパスワードを作る</button></div>
+    <div class="field"><span class="lb">メモ（シリアル番号、ライセンス、契約プランなど）</span><textarea id="veNote"></textarea></div>
+    <button class="vdel" id="veDel">この項目を削除</button>
+  </div>
+</section>
+
+<!-- メニュー -->
+<div class="sheet-bg hidden" id="sheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2>メニュー</h2>
+    <p id="sheetInfo"></p>
+    <button class="row-btn blue" id="exportBtn">すべてのメモを書き出す</button>
+    <button class="row-btn blue" id="importBtn">バックアップから読み込む</button>
+    <button class="row-btn" id="vaultBtn">パスワード金庫</button>
+    <button class="row-btn" id="trashBtn">ゴミ箱 <span class="sub" id="trashCount"></span></button>
+    <button class="row-btn hidden" id="pwChangeBtn">パスコードを変更</button>
+    <button class="row-btn" id="closeSheet">閉じる</button>
+    <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+  </div>
+</div>
+
+<!-- 確認 -->
+<div class="sheet-bg hidden" id="confirm">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2 id="cTitle"></h2>
+    <p id="cMsg"></p>
+    <button class="row-btn" id="confirmYes" style="color:var(--danger)"></button>
+    <button class="row-btn" id="confirmNo">キャンセル</button>
+  </div>
+</div>
+
+<!-- パスコード -->
+<div class="pc hidden" id="pc">
+  <div class="pc-top">
+    <div class="pc-title" id="pcTitle"></div>
+    <div class="dots" id="pcDots"></div>
+    <div class="pc-msg" id="pcMsg"></div>
+  </div>
+  <div class="keys" id="pcKeys"></div>
+  <div class="pc-bottom"><button class="pc-link" id="pcOpt"></button><button class="pc-link" id="pcCancel">キャンセル</button></div>
+</div>
+
+<!-- トリミング -->
+<div class="crop hidden" id="crop">
+  <div class="crop-bar"><button id="cropCancel">キャンセル</button><span>トリミング</span><button id="cropDone">完了</button></div>
+  <div class="crop-stage" id="cropStage">
+    <img id="cropImg" alt="">
+    <div class="crop-box" id="cropBox"><i class="h tl" data-h="tl"></i><i class="h tr" data-h="tr"></i><i class="h bl" data-h="bl"></i><i class="h br" data-h="br"></i></div>
+  </div>
+  <div class="crop-foot"><button id="cropReset">元の画像に戻す</button></div>
+</div>
+
+<!-- 画像の全画面表示 -->
+<div class="viewer hidden" id="viewer"><img id="viewerImg" alt=""><button id="viewerX" aria-label="閉じる">×</button></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const KEY = 'memo-app-v1', BK_KEY = 'memo-app-lastExport', SNOOZE_KEY = 'memo-app-bkSnooze';
+  const LOCK_KEY = 'memo-app-lock';
+  const COL_DEF = 140, COL_MIN = 50, COL_MAX = 480;
+  const FAV = '__fav__', DAY = 86400000, TRASH_DAYS = 30, BK_DAYS = 7, SNOOZE_DAYS = 3;
+  const $ = id => document.getElementById(id);
+  const B = $('blocks');
+  let hiddenMode = false;
+  let memos = [], currentId = null, activeTag = null, query = '', saveTimer = null, caret = null;   // caret: 最後にカーソルがあった場所 {bi, pos}
+  let editTbl = null;   // 入力モード中の表
+  let selF = null;   // 選択中の画像
+
+  const PIN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 2.5l6 6-2.2.6-4 4 .5 4.9-1.6 1.6-4.2-4.2L4.6 20.8l-1.4-1.4 5.4-5.4-4.2-4.2L6 8.2l4.9.5 4-4z"/></svg>';
+  const LINK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+  const CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  // ---------- 小物 ----------
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cur = () => memos.find(m => m.id === currentId);
+  const live = () => memos.filter(m => !m.deleted);
+  const visible = () => memos.filter(m => !m.deleted && !!m.hidden === hiddenMode);  // 今のモードで見えるメモ
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function fmtDate(t) {
+    const d = new Date(t), n = new Date();
+    if (d.toDateString() === n.toDateString()) return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (d.getFullYear() === n.getFullYear()) return (d.getMonth() + 1) + '/' + d.getDate();
+    return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  let toastTimer;
+  function toast(msg, actLabel, onAct) {
+    const t = $('toast');
+    t.textContent = '';
+    const s = document.createElement('span'); s.textContent = msg; t.appendChild(s);
+    if (actLabel) {
+      const b = document.createElement('button'); b.textContent = actLabel;
+      b.addEventListener('click', () => { t.classList.remove('show', 'has-act'); onAct(); });
+      t.appendChild(b);
+    }
+    t.classList.add('show'); t.classList.toggle('has-act', !!actLabel);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show', 'has-act'), actLabel ? 4000 : 1800);
+  }
+  let confirmCb = null;
+  function showConfirm(title, msg, okLabel, cb) {
+    $('cTitle').textContent = title; $('cMsg').textContent = msg; $('confirmYes').textContent = okLabel;
+    confirmCb = cb; $('confirm').classList.remove('hidden');
+  }
+  $('confirmYes').addEventListener('click', () => { $('confirm').classList.add('hidden'); const f = confirmCb; confirmCb = null; if (f) f(); });
+  $('confirmNo').addEventListener('click', () => $('confirm').classList.add('hidden'));
+  $('confirm').addEventListener('click', e => { if (e.target.id === 'confirm') $('confirm').classList.add('hidden'); });
+
+  // ---------- データ ----------
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
+  function normFloat(f) {   // 自由配置の画像。x・y・w は画面の幅を1とした割合、cx〜ch は切り抜き範囲（元画像に対する割合）
+    if (!f || !f.id) return null;
+    const cw = clamp(num(f.cw, 1), 0.05, 1), ch = clamp(num(f.ch, 1), 0.05, 1);
+    return { id: String(f.id), iw: num(+f.iw, 0) || 1000, ih: num(+f.ih, 0) || 750,
+      x: num(f.x, 0.1), y: Math.max(0, num(f.y, 0.05)), w: clamp(num(f.w, 0.7), 0.12, 1.2),
+      cx: clamp(num(f.cx, 0), 0, 1 - cw), cy: clamp(num(f.cy, 0), 0, 1 - ch), cw, ch };
+  }
+  const fAspect = f => (f.ch * f.ih) / (f.cw * f.iw);   // 表示する画像の 高さ÷幅
+  function normalizeMemo(x) {
+    if (!x || typeof x !== 'object') return null;
+    const legacy = [];
+    let blocks = Array.isArray(x.blocks) ? x.blocks : [{ t: 'text', v: typeof x.text === 'string' ? x.text : '' }];
+    blocks = blocks.map(b => {
+      if (b && b.t === 'check') {
+        const items = (Array.isArray(b.items) ? b.items : []).map(i => ({ c: !!(i && i.c), v: String((i && i.v) || '') }));
+        return { t: 'check', items: items.length ? items : [{ c: false, v: '' }] };
+      }
+      if (b && b.t === 'table') {
+        let rows = (Array.isArray(b.rows) ? b.rows : []).map(r => Array.isArray(r) ? r.map(v => String(v == null ? '' : v)) : []);
+        if (!rows.length) rows = [['']];
+        const n = Math.max(1, ...rows.map(r => r.length));
+        rows.forEach(r => { while (r.length < n) r.push(''); });
+        const w = (Array.isArray(b.w) ? b.w : []).map(x => Math.max(COL_MIN, Math.min(COL_MAX, +x || COL_DEF)));
+        while (w.length < n) w.push(COL_DEF); w.length = n;
+        return { t: 'table', rows, w };
+      }
+      if (b && b.t === 'img') { if (b.id) legacy.push(b); return null; }   // 前の形式（文章の間の画像）は自由配置に移す
+      return { t: 'text', v: String((b && b.v) || '') };
+    }).filter(Boolean);
+    const now = Date.now();
+    const m = { id: String(x.id || uid()), blocks, tags: Array.isArray(x.tags) ? x.tags.map(String) : [],
+      floats: (Array.isArray(x.floats) ? x.floats : []).map(normFloat).filter(Boolean),
+      fav: !!x.fav, pin: !!x.pin, hidden: !!x.hidden, deleted: x.deleted ? +x.deleted : null,
+      created: +x.created || now, updated: +x.updated || now };
+    let yy = 0.05;
+    legacy.forEach(b => {
+      const size = (+b.size || 100) / 100, f = normFloat({ id: b.id, iw: b.w, ih: b.h, x: (1 - size * 0.9) / 2, y: yy, w: size * 0.9 });
+      if (f) { m.floats.push(f); yy += f.w * fAspect(f) + 0.05; }
+    });
+    normBlocks(m);
+    return m;
+  }
+  function ensureW(b) {
+    const n = b.rows[0].length;
+    if (!Array.isArray(b.w)) b.w = [];
+    while (b.w.length < n) b.w.push(COL_DEF);
+    b.w.length = n;
+    return b.w;
+  }
+  const colName = c => c < 26 ? String.fromCharCode(65 + c) : String(c + 1);
+  // ---------- リンク ----------
+  const URL_RE = /(?:https?:\/\/|www\.)[\w\-.~:/?#\[\]@!$&'()*+,;=%]+/g;   // 日本語や空白でURLが終わる
+  const trimUrl = u => u.replace(/[.,!?。、）)\]'"]+$/, '');
+  const hrefOf = u => /^www\./i.test(u) ? 'https://' + u : u;
+  function linkify(s) {   // 文字はエスケープして、http(s)とwwwで始まる部分だけリンクにする
+    let out = '', last = 0;
+    s.replace(URL_RE, (raw, i) => {
+      if (i < last) return raw;
+      const u = trimUrl(raw);
+      out += esc(s.slice(last, i)) + `<a href="${esc(hrefOf(u))}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`;
+      last = i + u.length; return raw;
+    });
+    return out + esc(s.slice(last));
+  }
+  function firstUrl(s) { const m = String(s).match(URL_RE); return m ? hrefOf(trimUrl(m[0])) : null; }
+
+  // ---------- 画像（容量が大きいのでIndexedDBに保存） ----------
+  let dbp = null;
+  const idb = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('memo-app-img', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('img');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  async function idbDo(mode, fn) {
+    const db = await idb();
+    return new Promise((res, rej) => {
+      const tx = db.transaction('img', mode), req = fn(tx.objectStore('img'));
+      tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+    });
+  }
+  const imgPut = (id, v) => idbDo('readwrite', st => st.put(v, id));
+  const imgGet = id => idbDo('readonly', st => st.get(id));
+  const imgDel = id => idbDo('readwrite', st => st.delete(id));
+  const imgKeys = () => idbDo('readonly', st => st.getAllKeys());
+  const urlCache = new Map();
+  async function imgURL(id) {
+    if (urlCache.has(id)) return urlCache.get(id);
+    const r = await imgGet(id); if (!r) return null;
+    const u = URL.createObjectURL(new Blob([r.buf], { type: r.type })); urlCache.set(id, u); return u;
+  }
+  function hydrateImgs(root) {
+    root.querySelectorAll('img[data-img]').forEach(el => imgURL(el.dataset.img).then(u => { if (u) el.src = u; }).catch(() => {}));
+  }
+  async function compressImage(file) {   // 長辺1600pxのJPEGに縮めて容量を節約
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+      if (!blob) throw new Error('toBlob');
+      return { blob, w, h };
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function bufToB64(buf) {
+    const u = new Uint8Array(buf); let s = '';
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  const b64ToBuf = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+  async function gcImages() {   // どのメモからも使われていない画像を掃除
+    try {
+      const used = new Set(); memos.forEach(m => m.floats.forEach(f => used.add(f.id)));
+      for (const k of await imgKeys()) if (!used.has(k)) await imgDel(k);
+    } catch (e) {}
+  }
+
+  // 隣り合う文章をまとめ、ブロックの間の空の文章を消し、最後は必ず文章にする
+  function normBlocks(m) {
+    const out = [];
+    m.blocks.forEach(b => {
+      const p = out[out.length - 1];
+      if (b.t === 'text' && p && p.t === 'text') p.v = (p.v && b.v) ? p.v + '\n' + b.v : p.v + b.v;
+      else out.push(b);
+    });
+    const res = out.filter((b, i) => !(b.t === 'text' && !b.v && i !== out.length - 1));
+    if (!res.length || res[res.length - 1].t !== 'text') res.push({ t: 'text', v: '' });
+    m.blocks = res;
+  }
+  function plain(m) {
+    return (m.floats.length && !m.blocks.some(b => b.t === 'text' && b.v.trim()) ? '[画像]\n' : '') + m.blocks.map(b =>
+      b.t === 'text' ? b.v :
+      b.t === 'img' ? '[画像]' :
+      b.t === 'check' ? b.items.filter(i => i.v.trim()).map(i => (i.c ? '☑ ' : '☐ ') + i.v).join('\n') :
+      b.rows.filter(r => r.some(v => v.trim())).map(r => r.join(' | ')).join('\n')
+    ).join('\n');
+  }
+  const hasContent = m => m.floats.length > 0 || m.blocks.some(b =>
+    b.t === 'text' ? b.v.trim() : b.t === 'img' ? true : b.t === 'check' ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim())));
+  const isEmpty = m => !hasContent(m) && !m.tags.length;
+  function titleOf(m) {
+    const lines = plain(m).split('\n').map(s => s.trim()).filter(Boolean);
+    return { title: lines[0] || '新規メモ', rest: lines.slice(1).join(' ') };
+  }
+  function allTags() {
+    const c = {};
+    visible().forEach(m => m.tags.forEach(t => c[t] = (c[t] || 0) + 1));
+    return Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+  }
+
+  // ---------- 保存 ----------
+  function load() {
+    let raw; try { raw = JSON.parse(lsGet(KEY) || '[]'); } catch (e) { raw = []; }
+    const now = Date.now();
+    memos = (Array.isArray(raw) ? raw : []).map(normalizeMemo).filter(Boolean)
+      .filter(m => !(m.deleted && now - m.deleted > TRASH_DAYS * DAY))   // 30日過ぎたゴミ箱は消す
+      .filter(m => m.deleted || !isEmpty(m));
+    persist();
+  }
+  function persist() {
+    if (lsSet(KEY, JSON.stringify(memos))) return true;
+    toast('保存できませんでした（容量不足の可能性）'); return false;
+  }
+  function touch() {
+    const m = cur(); if (!m) return;
+    m.updated = Date.now();
+    $('status').textContent = '保存中…';
+    clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300);
+  }
+  function flush() {
+    clearTimeout(saveTimer); saveTimer = null;
+    if (persist() && currentId) $('status').textContent = '保存済み';
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  window.addEventListener('pagehide', flush);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  // ---------- バックアップのお知らせ ----------
+  function backupMsg() {
+    if (hiddenMode) return null;
+    const l = live(); if (!l.length) return null;
+    const now = Date.now();
+    if (now < (+lsGet(SNOOZE_KEY) || 0)) return null;
+    const last = +lsGet(BK_KEY) || 0;
+    if (last) { const d = Math.floor((now - last) / DAY); return d >= BK_DAYS ? `最後のバックアップから${d}日経っています` : null; }
+    return now - Math.min(...l.map(m => m.created)) >= BK_DAYS * DAY ? 'まだ一度もバックアップしていません' : null;
+  }
+  function renderBanner() {
+    const msg = backupMsg();
+    $('banner').innerHTML = msg ? `<div class="banner"><span class="msg">${esc(msg)}</span>
+      <button class="go" id="bkGo">書き出す</button><button class="x" id="bkX" aria-label="あとで">×</button></div>` : '';
+    if (msg) {
+      $('bkGo').addEventListener('click', exportAll);
+      $('bkX').addEventListener('click', () => { lsSet(SNOOZE_KEY, String(Date.now() + SNOOZE_DAYS * DAY)); renderBanner(); });
+    }
+  }
+
+  // ---------- 一覧 ----------
+  function renderList() {
+    openRow = null;
+    $('listView').classList.toggle('secret', hiddenMode);
+    $('title').textContent = hiddenMode ? '隠しフォルダ' : 'メモ';
+    $('lockBtn').classList.toggle('hidden', !hiddenMode);
+    const L = visible(), tags = allTags(), favN = L.filter(m => m.fav).length;
+    if (activeTag === FAV && !favN) activeTag = null;
+    if (activeTag && activeTag !== FAV && !tags.some(([t]) => t === activeTag)) activeTag = null;
+    $('tagFilter').innerHTML =
+      `<button class="chip ${activeTag ? '' : 'on'}" data-tag="">すべて</button>` +
+      (favN ? `<button class="chip ${activeTag === FAV ? 'on' : ''}" data-tag="${FAV}">★ お気に入り <span class="count">${favN}</span></button>` : '') +
+      tags.map(([t, n]) => `<button class="chip ${t === activeTag ? 'on' : ''}" data-tag="${esc(t)}"># ${esc(t)} <span class="count">${n}</span></button>`).join('');
+    $('tagFilter').classList.toggle('hidden', !tags.length && !favN);
+    renderBanner();
+
+    const q = query.toLowerCase();
+    const shown = L
+      .filter(m => !activeTag || (activeTag === FAV ? m.fav : m.tags.includes(activeTag)))
+      .filter(m => !q || plain(m).toLowerCase().includes(q) || m.tags.some(t => t.toLowerCase().includes(q)))
+      .sort((a, b) => (+b.pin - +a.pin) || (b.updated - a.updated));
+
+    if (!shown.length) {
+      $('list').innerHTML = `<div class="empty">${L.length ? '該当するメモがありません' : hiddenMode ? '隠しメモはまだありません<br>ここで ＋ から書いたメモも隠しメモになります' : 'まだメモがありません<br>右下の ＋ から書き始めよう'}</div>`;
+      return;
+    }
+    $('list').innerHTML = shown.map(m => {
+      const { title, rest } = titleOf(m);
+      const im = m.floats[0];
+      return `<div class="row" data-id="${m.id}">
+        <button class="act pin">${PIN_SVG}<span>${m.pin ? 'ピン解除' : 'ピン'}</span></button>
+        <button class="act fav"><span style="font-size:16px">${m.fav ? '☆' : '★'}</span><span>${m.fav ? '解除' : 'お気に入り'}</span></button>
+        ${hiddenMode ? `<button class="act hide"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${hiddenMode ? '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.3 6.3C3.6 8.1 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.2-1.5"/>'}</svg><span>戻す</span></button>` : ''}
+        <button class="act del"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>削除</span></button>
+        <div class="card${im ? ' has-thumb' : ''}" role="button">
+          ${im ? `<img class="thumb" data-img="${esc(im.id)}" alt="">` : ''}
+          <div class="title">${m.pin ? `<span class="pinmark">${PIN_SVG}</span>` : ''}${m.fav ? '<span class="star">★</span>' : ''}<span class="t">${esc(title)}</span></div>
+          ${rest ? `<div class="snippet">${esc(rest)}</div>` : ''}
+          <div class="meta"><span class="date">${fmtDate(m.updated)}</span>${m.tags.map(t => `<span class="tag"># ${esc(t)}</span>`).join('')}</div>
+        </div>
+      </div>`;
+    }).join('');
+    hydrateImgs($('list'));
+  }
+  $('tagFilter').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    activeTag = b.dataset.tag || null; renderList();
+  });
+  $('search').addEventListener('input', e => { query = e.target.value; renderList(); });
+
+  // ---------- スワイプ（左：削除 / 右：ピン・お気に入り） ----------
+  const RW = 152, LW = () => hiddenMode ? 152 : 76;   // 通常は左スワイプ＝削除だけ
+  const HIDE_PRESS_MS = 5000;
+  let hideTimer = null, lpFired = false;
+  let sw = null, openRow = null, suppressClick = false;
+  function setX(row, x, anim) {
+    const c = row.querySelector('.card');
+    c.style.transition = anim ? 'transform .22s ease' : 'none';
+    c.style.transform = x ? `translateX(${x}px)` : '';
+    row.classList.toggle('show-r', x > 0);
+    row.classList.toggle('show-l', x < 0);
+    row.dataset.x = x;
+  }
+  function closeOpen() { if (openRow) { setX(openRow, 0, true); openRow = null; } }
+  const list = $('list');
+  list.addEventListener('pointerdown', e => {
+    const row = e.target.closest('.row');
+    if (!row || e.target.closest('.act')) return;
+    if (openRow && openRow !== row) closeOpen();
+    lpFired = false;
+    sw = { row, x0: e.clientX, y0: e.clientY, base: +row.dataset.x || 0, mode: null, id: e.pointerId };
+    // 通常モードでメモを5秒押し続けると隠しフォルダへ（見た目のヒントは出さない）
+    clearTimeout(hideTimer);
+    if (!hiddenMode && !openRow) {
+      const s0 = sw;
+      hideTimer = setTimeout(() => {
+        if (sw !== s0 || s0.mode) return;
+        sw = null; lpFired = true;
+        const m = memos.find(x => x.id === row.dataset.id);
+        if (m) toggleHide(m);
+      }, HIDE_PRESS_MS);
+    }
+  });
+  list.addEventListener('contextmenu', e => e.preventDefault());
+  list.addEventListener('pointermove', e => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+    if (!sw.mode) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      sw.mode = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+      clearTimeout(hideTimer);
+      if (sw.mode === 'h') { try { sw.row.setPointerCapture(e.pointerId); } catch (_) {} }
+    }
+    if (sw.mode !== 'h') return;
+    setX(sw.row, Math.max(-LW() * 1.4, Math.min(RW * 1.2, sw.base + dx)), false);
+  });
+  function endSwipe() {
+    clearTimeout(hideTimer);
+    if (!sw) return;
+    const s = sw; sw = null;
+    if (s.mode !== 'h') return;
+    suppressClick = true; setTimeout(() => suppressClick = false, 80);
+    const x = +s.row.dataset.x;
+    if (x < -50) { setX(s.row, -LW(), true); openRow = s.row; }
+    else if (x > 60) { setX(s.row, RW, true); openRow = s.row; }
+    else { setX(s.row, 0, true); if (openRow === s.row) openRow = null; }
+  }
+  list.addEventListener('pointerup', endSwipe);
+  list.addEventListener('pointercancel', endSwipe);
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.row')) closeOpen(); });
+  list.addEventListener('click', e => {
+    if (suppressClick) return;
+    if (lpFired) { lpFired = false; return; }
+    const row = e.target.closest('.row'); if (!row) return;
+    const m = memos.find(x => x.id === row.dataset.id); if (!m) return;
+    if (e.target.closest('.act.del')) { trashMemo(m); return; }
+    if (e.target.closest('.act.hide')) { toggleHide(m); return; }
+    if (e.target.closest('.act.fav')) { m.fav = !m.fav; persist(); renderList(); toast(m.fav ? 'お気に入りに追加しました' : 'お気に入りを解除しました'); return; }
+    if (e.target.closest('.act.pin')) { m.pin = !m.pin; persist(); renderList(); toast(m.pin ? '一番上に固定しました' : '固定を解除しました'); return; }
+    if (openRow) { closeOpen(); return; }
+    openMemo(m.id, false);
+  });
+
+  function trashMemo(m) {
+    m.deleted = Date.now(); persist();
+    if (currentId === m.id) { currentId = null; showList(); } else renderList();
+    toast('ゴミ箱に移動しました', '元に戻す', () => { m.deleted = null; persist(); renderList(); });
+  }
+
+  // ---------- 隠しフォルダ ----------
+  function toggleHide(m) {
+    if (!m.hidden && !lockData()) { openPc('set', () => toggleHide(m)); return; }    // 初回はパスコードを決める
+    m.hidden = !m.hidden; persist(); renderList();
+    toast(m.hidden ? '隠しフォルダに移動しました' : '通常のメモに戻しました', '元に戻す', () => { m.hidden = !m.hidden; persist(); renderList(); });
+  }
+  const te = new TextEncoder();
+  const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function hashPw(pw, salt) {
+    const k = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveBits']);
+    return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, k, 256));
+  }
+  function lockData() { try { const d = JSON.parse(lsGet(LOCK_KEY) || 'null'); return d && d.len ? d : null; } catch (e) { return null; } }
+  async function savePw(pw, len) {   // パスコードそのものは保存せず、変換した値だけ保存する
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    lsSet(LOCK_KEY, JSON.stringify({ len, salt: b64(salt), hash: await hashPw(pw, salt) }));
+  }
+  async function checkPw(pw) { const d = lockData(); return !!d && (await hashPw(pw, unb64(d.salt))) === d.hash; }
+
+  // iPhoneのパスコード画面風の入力
+  const KEYS = [['1',''],['2','ABC'],['3','DEF'],['4','GHI'],['5','JKL'],['6','MNO'],['7','PQRS'],['8','TUV'],['9','WXYZ']];
+  $('pcKeys').innerHTML = KEYS.map(([n, l]) => `<button class="key" data-k="${n}"><b>${n}</b><small>${l}</small></button>`).join('') +
+    `<span class="key blank"></span><button class="key" data-k="0"><b>0</b><small></small></button>` +
+    `<button class="key plain" data-k="del">削除</button>`;
+  let pc = null, pcBusy = false;
+  function openPc(mode, after) {   // mode: unlock / set / change
+    const d = lockData();
+    pc = { mode, after, buf: '', first: null, len: mode === 'unlock' ? d.len : 6 };
+    $('pcMsg').textContent = mode === 'set' ? '隠しフォルダは、一覧の「メモ」の文字を2秒長押しすると開けます。パスコードを忘れると開けなくなるので注意してください。' : '';
+    pcStep();
+    $('pc').classList.remove('hidden');
+    if (document.activeElement) document.activeElement.blur();
+  }
+  function pcStep() {
+    $('pcTitle').textContent = pc.mode === 'unlock' ? 'パスコードを入力' : pc.first ? 'もう一度入力' : '新しいパスコードを入力';
+    const showOpt = pc.mode !== 'unlock' && !pc.first;
+    $('pcOpt').textContent = showOpt ? (pc.len === 6 ? '4桁にする' : '6桁にする') : '';
+    $('pcOpt').style.visibility = showOpt ? 'visible' : 'hidden';
+    renderDots();
+  }
+  function renderDots() { $('pcDots').innerHTML = Array.from({ length: pc.len }, (_, i) => `<i class="${i < pc.buf.length ? 'on' : ''}"></i>`).join(''); }
+  function shake(msg) {
+    const d = $('pcDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
+    $('pcMsg').textContent = msg;
+  }
+  function closePc() { $('pc').classList.add('hidden'); pc = null; }
+  function pcPress(k) {
+    if (!pc || pcBusy) return;
+    if (k === 'del') { pc.buf = pc.buf.slice(0, -1); renderDots(); return; }
+    if (pc.buf.length >= pc.len) return;
+    pc.buf += k; renderDots();
+    if (pc.buf.length === pc.len) { pcBusy = true; setTimeout(pcComplete, 150); }
+  }
+  async function pcComplete() {
+    const p = pc;
+    try {
+      if (p.mode === 'unlock') {
+        if (await checkPw(p.buf)) {
+          closePc(); hiddenMode = true; activeTag = null; query = ''; $('search').value = ''; showList();
+        } else { p.buf = ''; shake('パスコードが違います'); }
+      } else if (!p.first) {
+        p.first = p.buf; p.buf = ''; $('pcMsg').textContent = ''; pcStep();
+      } else if (p.buf === p.first) {
+        await savePw(p.buf, p.len);
+        const f = p.after, wasChange = p.mode === 'change'; closePc();
+        if (wasChange) toast('パスコードを変更しました');
+        if (f) f();
+      } else {
+        p.first = null; p.buf = ''; pcStep(); shake('一致しませんでした。もう一度最初から入力してください');
+      }
+    } catch (e) { if (pc) { pc.buf = ''; shake('この環境ではパスコード機能が使えません'); } }
+    pcBusy = false;
+    if (pc) renderDots();
+  }
+  $('pcKeys').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pcPress(b.dataset.k); });
+  $('pcCancel').addEventListener('click', closePc);
+  $('pcOpt').addEventListener('click', () => { if (!pc || pc.first) return; pc.len = pc.len === 6 ? 4 : 6; pc.buf = ''; pcStep(); });
+  document.addEventListener('keydown', e => {
+    if (!pc) return;
+    if (/^[0-9]$/.test(e.key)) pcPress(e.key);
+    else if (e.key === 'Backspace') pcPress('del');
+    else if (e.key === 'Escape') closePc();
+  });
+  $('pwChangeBtn').addEventListener('click', () => { $('sheet').classList.add('hidden'); openPc('change'); });
+
+  // 入口：タイトル「メモ」を2秒長押し（パスワード未設定のときは何も起きない）
+  let lpTimer = null;
+  $('title').addEventListener('pointerdown', () => {
+    if (hiddenMode || !lockData()) return;
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(() => openPc('unlock'), 2000);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('title').addEventListener(ev, () => clearTimeout(lpTimer)));
+  $('title').addEventListener('contextmenu', e => e.preventDefault());
+
+  function lockNow() {
+    if (pc && pc.mode === 'unlock') closePc();
+    if (!hiddenMode) return;
+    hiddenMode = false; activeTag = null; query = ''; $('search').value = '';
+    if (currentId) closeMemo(); else showList();
+  }
+  $('lockBtn').addEventListener('click', lockNow);
+  // アプリを閉じたり別アプリに切り替えたら自動で鍵をかける
+  document.addEventListener('visibilitychange', () => { if (document.hidden) lockNow(); });
+
+  // ---------- 画面切り替え ----------
+  function showView(id) {
+    ['listView', 'editView', 'trashView', 'vaultView', 'vEditView'].forEach(v => $(v).classList.toggle('hidden', v !== id));
+  }
+  function showList() { showView('listView'); renderList(); }
+
+  // ---------- 編集 ----------
+  function openMemo(id, focus) {
+    currentId = id; caret = null; editTbl = null; selF = null;
+    $('status').textContent = '';
+    showView('editView');
+    renderTags();
+    renderBlocks(focus ? { edit: { bi: 0, pos: 0 } } : null);
+    B.scrollTop = 0;
+  }
+  function closeMemo() {
+    flush();
+    const m = cur();
+    if (m) {
+      normBlocks(m);
+      if (isEmpty(m)) memos = memos.filter(x => x.id !== m.id);
+      persist();
+    }
+    currentId = null;
+    if (document.activeElement) document.activeElement.blur();
+    showList();
+  }
+  $('newBtn').addEventListener('click', () => {
+    const now = Date.now();
+    const m = { id: uid(), blocks: [{ t: 'text', v: '' }], floats: [], tags: [], fav: false, pin: false, hidden: hiddenMode, deleted: null, created: now, updated: now };
+    memos.push(m);
+    openMemo(m.id, true); // タップの中でフォーカスするとiPhoneでもキーボードが出る
+  });
+  $('backBtn').addEventListener('click', closeMemo);
+  $('deleteBtn').addEventListener('click', () => {
+    const m = cur(); if (!m) return;
+    if (isEmpty(m)) { memos = memos.filter(x => x.id !== m.id); persist(); currentId = null; showList(); return; }
+    flush(); trashMemo(m);
+  });
+
+  function autosize(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  const PH = 'ここに書く…（自動で保存されます）';
+  const htmlToEl = h => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
+  // 文章は「表示（リンクが押せる）」と「入力中（テキスト欄）」を切り替える
+  function textView(b, bi, n) {
+    const body = b.v ? linkify(b.v) + (b.v.endsWith('\n') ? '<br>' : '') : (n === 1 ? PH : '');
+    return `<div class="tv${bi === n - 1 ? ' last' : ''}${b.v ? '' : ' ph'}" data-bi="${bi}" data-act="edittext">${body}</div>`;
+  }
+  function textEdit(b, bi, n) {
+    return `<textarea class="tb${bi === n - 1 ? ' last' : ''}" data-bi="${bi}" rows="1" placeholder="${n === 1 ? PH : ''}">${esc(b.v)}</textarea>`;
+  }
+  function focusText(ta, pos) {
+    autosize(ta); ta.focus();
+    const p = (pos === 'end' || pos == null) ? ta.value.length : Math.min(pos, ta.value.length);
+    try { ta.setSelectionRange(p, p); } catch (_) {}
+  }
+  function editText(bi, pos) {
+    const m = cur(), b = m && m.blocks[bi]; if (!b || b.t !== 'text') return;
+    const v = B.querySelector(`.tv[data-bi="${bi}"]`); if (!v) return;
+    const ta = htmlToEl(textEdit(b, bi, m.blocks.length));
+    v.replaceWith(ta); focusText(ta, pos);
+  }
+  function offsetFromPoint(view, x, y) {   // タップした位置が文章の何文字目かを調べる
+    let node = null, off = 0;
+    if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); if (r) { node = r.startContainer; off = r.startOffset; } }
+    else if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); if (p) { node = p.offsetNode; off = p.offset; } }
+    if (!node || node.nodeType !== 3 || !view.contains(node)) return 'end';
+    let total = 0; const w = document.createTreeWalker(view, NodeFilter.SHOW_TEXT); let t;
+    while ((t = w.nextNode())) { if (t === node) return total + off; total += t.nodeValue.length; }
+    return 'end';
+  }
+  function renderBlocks(opt) {
+    const m = cur(); if (!m) return;
+    const n = m.blocks.length;
+    B.innerHTML = m.blocks.map((b, bi) => blockHtml(b, bi, n, opt)).join('') + '<div class="flayer"></div>';
+    afterRender(opt);
+  }
+  function blockHtml(b, bi, n, opt) {
+      if (b.t === 'text') return (opt && opt.edit && opt.edit.bi === bi) ? textEdit(b, bi, n) : textView(b, bi, n);
+      if (b.t === 'check') {
+        return `<div class="blk" data-bi="${bi}">
+          <div class="bh"><span>チェックリスト</span><button class="bx" data-act="delblk" aria-label="チェックリストを削除">×</button></div>
+          ${b.items.map((it, ii) => `<div class="ci${it.c ? ' done' : ''}">
+            <button class="cb" data-act="toggle" data-ii="${ii}" aria-label="チェック">${CHECK_SVG}</button>
+            <input class="cin" data-bi="${bi}" data-ii="${ii}" value="${esc(it.v)}" enterkeyhint="next" autocomplete="off">
+            ${clinkHtml(it.v)}
+          </div>`).join('')}
+          <button class="additem" data-act="additem">＋ 項目を追加</button>
+        </div>`;
+      }
+      const w = ensureW(b), tw = w.reduce((a, x) => a + x, 0);
+      const cg = `<colgroup>${w.map(x => `<col style="width:${x}px">`).join('')}</colgroup>`;
+      if (b !== editTbl) {   // 表示モード
+        return `<div class="blk" data-bi="${bi}">
+          <div class="bh"><span>表・タップで編集</span><button class="bx" data-act="delblk" aria-label="表を削除">×</button></div>
+          <div class="tfit" data-act="edittbl"><table class="tview" style="width:${tw}px">${cg}${b.rows.map((row, r) => `<tr>${row.map((v, c) =>
+            `<td data-r="${r}" data-c="${c}">${v ? linkify(v) : '&nbsp;'}</td>`).join('')}</tr>`).join('')}</table></div>
+        </div>`;
+      }
+      return `<div class="blk editing" data-bi="${bi}">
+        <div class="bh"><span>編集中・列名を長押しして左右で幅を変更</span><button class="done" data-act="donetbl">完了</button></div>
+        <div class="tscroll"><table class="tedit" style="width:${tw}px">${cg}
+          <thead><tr>${w.map((x, c) => `<th data-col="${c}">${colName(c)}</th>`).join('')}</tr></thead>
+          <tbody>${b.rows.map((row, r) => `<tr>${row.map((v, c) =>
+          `<td><textarea class="cell" rows="1" data-bi="${bi}" data-r="${r}" data-c="${c}">${esc(v)}</textarea></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="tops">
+          <button data-act="addrow">＋ 行</button><button data-act="addcol">＋ 列</button>
+          <button data-act="delrow">− 行</button><button data-act="delcol">− 列</button>
+        </div>
+      </div>`;
+  }
+  function afterRender(opt) {
+    B.querySelectorAll('textarea.tb, textarea.cell').forEach(autosize);
+    fitTables();
+    renderFloats();
+    updateCount();
+    if (opt && opt.edit) {
+      const ta = B.querySelector(`textarea.tb[data-bi="${opt.edit.bi}"]`);
+      if (ta) { focusText(ta, opt.edit.pos); return; }
+    }
+    if (opt && opt.sel) {
+      const el = B.querySelector(opt.sel);
+      if (el) {
+        el.focus();
+        const p = opt.pos === 'end' ? el.value.length : (opt.pos || 0);
+        try { el.setSelectionRange(p, p); } catch (_) {}
+        if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
+
+  const clinkHtml = v => { const u = firstUrl(v); return u ? `<a class="clink" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="リンクを開く">${LINK_SVG}</a>` : ''; };
+  // 表示モードの表を、枠の幅に収まるまで縮小する
+  function fitTables() {
+    B.querySelectorAll('.tfit').forEach(f => {
+      const t = f.firstElementChild;
+      t.style.transform = '';
+      const w = t.offsetWidth, h = t.offsetHeight, s = Math.min(1, f.clientWidth / w);
+      if (s < 1) t.style.transform = `scale(${s})`;
+      f.style.height = Math.ceil(h * s) + 'px';
+    });
+  }
+  window.addEventListener('resize', () => { fitTables(); renderFloats(); });
+
+  // ---------- 自由配置の画像 ----------
+  function placeFloat(el, f, W) {
+    el.style.left = f.x * W + 'px'; el.style.top = f.y * W + 'px';
+    el.style.width = f.w * W + 'px'; el.style.height = f.w * W * fAspect(f) + 'px';
+  }
+  function renderFloats() {
+    const m = cur(), layer = B.querySelector('.flayer'); if (!m || !layer) return;
+    const W = B.clientWidth;
+    layer.innerHTML = m.floats.map((f, i) => {
+      const sel = f === selF, src = urlCache.get(f.id);
+      const st = `width:${100 / f.cw}%;height:${100 / f.ch}%;left:${-f.cx / f.cw * 100}%;top:${-f.cy / f.ch * 100}%`;
+      return `<div class="fimg${sel ? ' sel' : ''}" data-fi="${i}">
+        <div class="fclip"><img data-img="${esc(f.id)}" alt="" style="${st}"${src ? ` src="${src}"` : ''}></div>
+        ${sel ? `<i class="fh" aria-label="大きさを変える"></i>
+        <div class="ftools"><button data-fact="crop">トリミング</button><button data-fact="full">全画面</button><button data-fact="del" class="red">削除</button></div>` : ''}
+      </div>`;
+    }).join('');
+    layer.querySelectorAll('.fimg').forEach(el => placeFloat(el, m.floats[+el.dataset.fi], W));
+    hydrateImgs(layer);
+  }
+  // 選択中の画像：本体をドラッグで移動、右下の丸をドラッグで大きさを変える
+  let fd = null;
+  B.addEventListener('pointerdown', e => {
+    const fe = e.target.closest('.fimg.sel'); if (!fe || e.target.closest('.ftools')) return;
+    const f = cur().floats[+fe.dataset.fi], W = B.clientWidth;
+    fd = { fe, f, W, mode: e.target.closest('.fh') ? 'size' : 'move', x0: e.clientX, y0: e.clientY, ox: f.x, oy: f.y, ow: f.w, id: e.pointerId, moved: false };
+    try { fe.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
+  });
+  B.addEventListener('pointermove', e => {
+    if (!fd || e.pointerId !== fd.id) return;
+    const dx = (e.clientX - fd.x0) / fd.W, dy = (e.clientY - fd.y0) / fd.W;
+    if (Math.abs(dx) + Math.abs(dy) > 0.004) fd.moved = true;
+    if (fd.mode === 'move') { fd.f.x = clamp(fd.ox + dx, -fd.f.w + 0.1, 0.9); fd.f.y = Math.max(0, fd.oy + dy); }
+    else fd.f.w = clamp(fd.ow + dx, 0.12, 1.2);
+    placeFloat(fd.fe, fd.f, fd.W);
+  });
+  function endFloat() { if (!fd) return; const p = fd; fd = null; if (p.moved) touch(); }
+  B.addEventListener('pointerup', endFloat);
+  B.addEventListener('pointercancel', endFloat);
+
+  // ---------- トリミング（元の画像は残したまま、表示する範囲だけ決める） ----------
+  let cropF = null, cropR = null, cropIR = null, cd = null;
+  function openCrop(f) {
+    cropF = f; cropR = { x: f.cx, y: f.cy, w: f.cw, h: f.ch };
+    imgURL(f.id).then(u => {
+      if (!u) return;
+      $('cropImg').src = u; $('crop').classList.remove('hidden');
+      requestAnimationFrame(layoutCrop);
+    });
+  }
+  function layoutCrop() {
+    if (!cropF) return;
+    const st = $('cropStage'), sw = st.clientWidth, sh = st.clientHeight, pad = 28;
+    const s = Math.min((sw - pad * 2) / cropF.iw, (sh - pad * 2) / cropF.ih);
+    const w = cropF.iw * s, h = cropF.ih * s;
+    cropIR = { left: (sw - w) / 2, top: (sh - h) / 2, w, h };
+    Object.assign($('cropImg').style, { left: cropIR.left + 'px', top: cropIR.top + 'px', width: w + 'px', height: h + 'px' });
+    drawCrop();
+  }
+  function drawCrop() {
+    const b = $('cropBox').style;
+    b.left = cropIR.left + cropR.x * cropIR.w + 'px'; b.top = cropIR.top + cropR.y * cropIR.h + 'px';
+    b.width = cropR.w * cropIR.w + 'px'; b.height = cropR.h * cropIR.h + 'px';
+  }
+  $('cropStage').addEventListener('pointerdown', e => {
+    if (!cropIR) return;
+    const h = e.target.closest('[data-h]'), inBox = e.target.closest('#cropBox');
+    if (!h && !inBox) return;
+    cd = { mode: h ? h.dataset.h : 'move', x0: e.clientX, y0: e.clientY, r0: { ...cropR }, id: e.pointerId };
+    try { $('cropStage').setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
+  });
+  $('cropStage').addEventListener('pointermove', e => {
+    if (!cd || e.pointerId !== cd.id) return;
+    const dx = (e.clientX - cd.x0) / cropIR.w, dy = (e.clientY - cd.y0) / cropIR.h, r0 = cd.r0;
+    const mw = 40 / cropIR.w, mh = 40 / cropIR.h;   // 40pxより小さくはしない
+    let { x, y, w, h } = r0;
+    if (cd.mode === 'move') { x = clamp(r0.x + dx, 0, 1 - r0.w); y = clamp(r0.y + dy, 0, 1 - r0.h); }
+    else {
+      if (cd.mode.includes('l')) { x = clamp(r0.x + dx, 0, r0.x + r0.w - mw); w = r0.x + r0.w - x; }
+      if (cd.mode.includes('r')) { w = clamp(r0.w + dx, mw, 1 - r0.x); }
+      if (cd.mode.includes('t')) { y = clamp(r0.y + dy, 0, r0.y + r0.h - mh); h = r0.y + r0.h - y; }
+      if (cd.mode.includes('b')) { h = clamp(r0.h + dy, mh, 1 - r0.y); }
+    }
+    cropR = { x, y, w, h }; drawCrop();
+  });
+  const endCrop = () => { cd = null; };
+  $('cropStage').addEventListener('pointerup', endCrop);
+  $('cropStage').addEventListener('pointercancel', endCrop);
+  function closeCrop() { $('crop').classList.add('hidden'); cropF = null; cropIR = null; cd = null; }
+  $('cropCancel').addEventListener('click', closeCrop);
+  $('cropReset').addEventListener('click', () => { cropR = { x: 0, y: 0, w: 1, h: 1 }; drawCrop(); });
+  $('cropDone').addEventListener('click', () => {
+    const f = cropF; if (!f) return;
+    Object.assign(f, { cx: cropR.x, cy: cropR.y, cw: cropR.w, ch: cropR.h });
+    closeCrop(); touch(); renderFloats();
+  });
+  window.addEventListener('resize', () => { if (cropF) layoutCrop(); });
+
+  // 入力モード：列名（A,B,C…）を長押し → そのまま左右に動かして列幅を変える
+  let rz = null, rzTimer = null;
+  B.addEventListener('pointerdown', e => {
+    const th = e.target.closest('.tedit th'); if (!th) return;
+    const m = cur(), b = m.blocks[+th.closest('.blk').dataset.bi], c = +th.dataset.col;
+    const p = { th, b, c, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, w0: ensureW(b)[c], id: e.pointerId, active: false };
+    rz = p; clearTimeout(rzTimer);
+    rzTimer = setTimeout(() => {
+      if (rz !== p) return;
+      p.active = true; p.x0 = p.x; th.classList.add('rs');
+      try { th.setPointerCapture(p.id); } catch (_) {}
+    }, 400);
+  });
+  B.addEventListener('pointermove', e => {
+    if (!rz || e.pointerId !== rz.id) return;
+    rz.x = e.clientX; rz.y = e.clientY;
+    if (!rz.active) {   // 長押し前に動いたら普通のスクロールとして扱う
+      if (Math.abs(rz.x - rz.x0) > 8 || Math.abs(rz.y - rz.y0) > 8) { clearTimeout(rzTimer); rz = null; }
+      return;
+    }
+    const nw = Math.round(Math.max(COL_MIN, Math.min(COL_MAX, rz.w0 + (rz.x - rz.x0))));
+    rz.b.w[rz.c] = nw;
+    const table = rz.th.closest('table');
+    table.querySelectorAll('col')[rz.c].style.width = nw + 'px';
+    table.style.width = rz.b.w.reduce((a, x) => a + x, 0) + 'px';
+  });
+  function endResize() {
+    clearTimeout(rzTimer);
+    if (!rz) return;
+    const p = rz; rz = null;
+    if (!p.active) return;
+    p.th.classList.remove('rs');
+    p.th.closest('table').querySelectorAll('textarea.cell').forEach(autosize);
+    touch();
+  }
+  B.addEventListener('pointerup', endResize);
+  B.addEventListener('pointercancel', endResize);
+  B.addEventListener('touchmove', e => { if ((rz && rz.active) || fd) e.preventDefault(); }, { passive: false });  // 幅変更中は画面を動かさない
+  B.addEventListener('contextmenu', e => { if (e.target.closest('.tedit th')) e.preventDefault(); });
+
+  B.addEventListener('input', e => {
+    const m = cur(); const t = e.target; if (!m || t.dataset.bi === undefined) return;
+    const b = m.blocks[+t.dataset.bi]; if (!b) return;
+    if (t.classList.contains('tb')) { b.v = t.value; autosize(t); }
+    else if (t.classList.contains('cin')) b.items[+t.dataset.ii].v = t.value;
+    else if (t.classList.contains('cell')) { b.rows[+t.dataset.r][+t.dataset.c] = t.value; autosize(t); }
+    touch(); updateCount();
+  });
+
+  // ---------- 文字数・全文コピー ----------
+  function memoText(m) {   // コピー用の文章（チェックは☐☑、表は | 区切り）
+    return m.blocks.map(b =>
+      b.t === 'text' ? b.v :
+      b.t === 'check' ? b.items.filter(i => i.v.trim()).map(i => (i.c ? '☑ ' : '☐ ') + i.v).join('\n') :
+      b.t === 'table' ? b.rows.filter(r => r.some(v => v.trim())).map(r => r.join(' | ')).join('\n') : ''
+    ).filter(s => s !== '').join('\n').replace(/\s+$/, '');
+  }
+  const cpLen = s => [...s.replace(/\n/g, '')].length;   // 改行は数えない（絵文字も1文字）
+  function updateCount() {
+    const m = cur(); if (!m) return;
+    const parts = [];
+    m.blocks.forEach(b => {
+      if (b.t === 'text') parts.push(...b.v.split('\n'));
+      else if (b.t === 'check') b.items.forEach(i => parts.push(i.v));
+      else if (b.t === 'table') b.rows.forEach(r => parts.push(r.join('')));
+    });
+    const total = parts.reduce((a, s) => a + cpLen(s), 0), lines = parts.filter(s => s.trim()).length;
+    let txt = `${total.toLocaleString()}文字・${lines}行`;
+    const a = document.activeElement;
+    if (a && B.contains(a) && typeof a.selectionStart === 'number' && a.selectionEnd > a.selectionStart)
+      txt = `選択中 ${cpLen(a.value.slice(a.selectionStart, a.selectionEnd)).toLocaleString()}文字 ／ 全体 ${total.toLocaleString()}文字`;
+    $('count').textContent = txt;
+  }
+  document.addEventListener('selectionchange', () => { if (currentId) updateCount(); });
+  async function copyText(t, msg) {
+    try { await navigator.clipboard.writeText(t); toast(msg || 'コピーしました'); return; } catch (e) {}
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove(); toast(ok ? (msg || 'コピーしました') : 'コピーできませんでした');
+  }
+  $('copyAll').addEventListener('pointerdown', e => e.preventDefault());   // キーボードを閉じない
+  $('copyAll').addEventListener('click', () => {
+    const m = cur(); if (!m) return;
+    const t = memoText(m);
+    if (!t) { toast('コピーする文章がありません'); return; }
+    copyText(t, `全文（${cpLen(t).toLocaleString()}文字）をコピーしました`);
+  });
+  function rememberCaret() {
+    const a = document.activeElement;
+    if (a && B.contains(a) && a.dataset && a.dataset.bi !== undefined)
+      caret = { bi: +a.dataset.bi, pos: a.classList.contains('tb') ? a.selectionStart : null };
+  }
+  B.addEventListener('focusin', rememberCaret);
+  // 文章の入力が終わったら、リンクが押せる表示に戻す
+  B.addEventListener('focusout', e => {
+    const t = e.target;
+    if (t.classList && t.classList.contains('cin')) {   // チェック項目のリンクボタンを更新
+      const row = t.closest('.ci'), old = row && row.querySelector('.clink'), h = clinkHtml(t.value);
+      if (old) old.remove();
+      if (row && h) row.appendChild(htmlToEl(h));
+      return;
+    }
+    if (!t.classList || !t.classList.contains('tb')) return;
+    caret = { bi: +t.dataset.bi, pos: t.selectionStart };
+    setTimeout(() => {
+      if (!t.isConnected || document.activeElement === t) return;
+      const m = cur(); if (!m) return;
+      const bi = +t.dataset.bi, b = m.blocks[bi]; if (!b || b.t !== 'text') return;
+      t.replaceWith(htmlToEl(textView(b, bi, m.blocks.length)));
+    }, 0);
+  });
+
+  B.addEventListener('click', e => {
+    const m = cur(); if (!m) return;
+    const fe = e.target.closest('.fimg');
+    if (fe) {   // 画像：タップで選択、選択中はツールを使える
+      const i = +fe.dataset.fi, f = m.floats[i], fa = e.target.closest('[data-fact]');
+      if (fa) {
+        if (fa.dataset.fact === 'crop') openCrop(f);
+        else if (fa.dataset.fact === 'full') imgURL(f.id).then(u => { if (u) { $('viewerImg').src = u; $('viewer').classList.remove('hidden'); } });
+        else if (fa.dataset.fact === 'del') showConfirm('画像を削除しますか？', '', '削除する', () => {
+          m.floats = m.floats.filter(x => x !== f); selF = null; touch(); renderFloats();
+        });
+      } else if (f !== selF) {
+        const a = document.activeElement; if (a && B.contains(a)) a.blur();
+        m.floats.splice(i, 1); m.floats.push(f);   // 選んだ画像を一番手前に
+        selF = f; renderFloats();
+      }
+      return;
+    }
+    if (selF) { selF = null; renderFloats(); }   // 画像以外を触ったら選択を外す
+    if (e.target.closest('a')) return;   // リンクはそのまま開く
+    const btn = e.target.closest('[data-act]');
+    if (!btn) {
+      if (e.target === B) editText(m.blocks.length - 1, 'end');   // 下の余白をタップしたら最後の文章へ
+      return;
+    }
+    if (btn.dataset.act === 'edittext') {
+      const bi = +btn.dataset.bi;
+      editText(bi, m.blocks[bi] && m.blocks[bi].v ? offsetFromPoint(btn, e.clientX, e.clientY) : 0);
+      return;
+    }
+    const bi = +btn.closest('.blk').dataset.bi, b = m.blocks[bi], act = btn.dataset.act;
+    if (act === 'edittbl') {
+      const td = e.target.closest('td'), r = td ? +td.dataset.r : 0, c = td ? +td.dataset.c : 0;
+      editTbl = b;
+      renderBlocks({ sel: `.cell[data-bi="${bi}"][data-r="${r}"][data-c="${c}"]`, pos: 'end' });   // タップしたセルから入力
+      return;
+    }
+    if (act === 'donetbl') {
+      editTbl = null; if (document.activeElement) document.activeElement.blur(); renderBlocks(); return;
+    }
+    if (act === 'toggle') {
+      const ii = +btn.dataset.ii; b.items[ii].c = !b.items[ii].c;
+      btn.parentElement.classList.toggle('done', b.items[ii].c); touch();
+    } else if (act === 'additem') {
+      b.items.push({ c: false, v: '' }); touch();
+      renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${b.items.length - 1}"]` });
+    } else if (act === 'addrow') {
+      b.rows.push(b.rows[0].map(() => '')); touch();
+      renderBlocks({ sel: `.cell[data-bi="${bi}"][data-r="${b.rows.length - 1}"][data-c="0"]` });
+    } else if (act === 'addcol') {
+      b.rows.forEach(r => r.push('')); ensureW(b); touch();
+      renderBlocks({ sel: `.cell[data-bi="${bi}"][data-r="0"][data-c="${b.rows[0].length - 1}"]` });
+    } else if (act === 'delrow') {
+      if (b.rows.length > 1) { b.rows.pop(); touch(); renderBlocks(); }
+    } else if (act === 'delcol') {
+      if (b.rows[0].length > 1) { b.rows.forEach(r => r.pop()); ensureW(b); touch(); renderBlocks(); }
+    } else if (act === 'delblk') {
+      const doit = () => { m.blocks.splice(bi, 1); normBlocks(m); caret = null; touch(); renderBlocks(); };
+      const has = b.t === 'img' ? true : b.t === 'check' ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim()));
+      const ttl = { img: '画像を削除しますか？', check: 'チェックリストを削除しますか？', table: '表を削除しますか？' }[b.t];
+      if (has) showConfirm(ttl, b.t === 'img' ? '' : '中身も一緒に消えます。', '削除する', doit);
+      else doit();
+    }
+  });
+
+  // チェックリスト内：Enterで次の項目、空でEnterならリストを抜ける、空でBackspaceなら項目を消す
+  B.addEventListener('keydown', e => {
+    const t = e.target; if (!t.classList || !t.classList.contains('cin')) return;
+    if (e.isComposing || e.keyCode === 229) return;
+    const m = cur(); const bi = +t.dataset.bi, ii = +t.dataset.ii, b = m.blocks[bi];
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!t.value.trim() && ii === b.items.length - 1 && b.items.length > 1) {
+        b.items.pop();
+        if (!(m.blocks[bi + 1] && m.blocks[bi + 1].t === 'text')) m.blocks.splice(bi + 1, 0, { t: 'text', v: '' });
+        touch(); renderBlocks({ edit: { bi: bi + 1, pos: 0 } });
+      } else {
+        b.items.splice(ii + 1, 0, { c: false, v: '' }); touch();
+        renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${ii + 1}"]` });
+      }
+    } else if (e.key === 'Backspace' && !t.value && t.selectionStart === 0) {
+      e.preventDefault();
+      if (b.items.length > 1) {
+        b.items.splice(ii, 1); touch();
+        renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${Math.max(0, ii - 1)}"]`, pos: 'end' });
+      } else {
+        m.blocks.splice(bi, 1); normBlocks(m); touch();
+        const prev = m.blocks[bi - 1];
+        renderBlocks(prev && prev.t === 'text' ? { edit: { bi: bi - 1, pos: 'end' } } : null);
+      }
+    }
+  });
+
+  function insertBlock(kind, data) {
+    const m = cur(); if (!m) return;
+    rememberCaret();
+    const nb = kind === 'check' ? { t: 'check', items: [{ c: false, v: '' }] }
+             : { t: 'table', rows: [['', '', ''], ['', '', ''], ['', '', '']], w: [COL_DEF, COL_DEF, COL_DEF] };
+    const bi = (caret && m.blocks[caret.bi]) ? caret.bi : m.blocks.length - 1;
+    const b = m.blocks[bi];
+    if (b.t === 'text') {
+      const pos = (caret && caret.bi === bi && caret.pos != null) ? caret.pos : b.v.length;   // カーソルの位置に入れる
+      const before = b.v.slice(0, pos).replace(/\n$/, ''), after = b.v.slice(pos).replace(/^\n/, '');
+      m.blocks.splice(bi, 1, { t: 'text', v: before }, nb, { t: 'text', v: after });
+    } else {
+      m.blocks.splice(bi + 1, 0, nb);
+    }
+    normBlocks(m);
+    const ni = m.blocks.indexOf(nb); caret = { bi: ni, pos: null }; touch();
+    editTbl = kind === 'table' ? nb : null;
+    renderBlocks({ sel: kind === 'check' ? `.cin[data-bi="${ni}"][data-ii="0"]` : `.cell[data-bi="${ni}"][data-r="0"][data-c="0"]` });
+  }
+  // 画像：ボタンから写真を選ぶ／貼り付け（対応している場合）
+  async function addImages(files) {
+    files = [...files].filter(f => f && f.type && f.type.startsWith('image/'));
+    if (!files.length || !cur()) return;
+    toast('画像を追加中…');
+    for (const f of files) {
+      try {
+        const { blob, w, h } = await compressImage(f);
+        const id = 'img_' + uid();
+        await imgPut(id, { type: blob.type, buf: await blob.arrayBuffer() });
+        const m = cur(); if (!m) return;
+        const W = B.clientWidth || 360, fw = h / w > 1.3 ? 0.5 : 0.7;   // 縦長の写真は少し小さめに
+        const nf = normFloat({ id, iw: w, ih: h, x: (1 - fw) / 2, y: (B.scrollTop + 40) / W + m.floats.length % 4 * 0.04, w: fw });
+        m.floats.push(nf); selF = nf; touch(); renderFloats();
+      } catch (e) { console.error('addImage', e); toast('画像を追加できませんでした'); return; }
+    }
+    toast('画像を追加しました');
+  }
+  $('imgBtn').addEventListener('pointerdown', e => { e.preventDefault(); rememberCaret(); });
+  $('imgBtn').addEventListener('click', () => $('imgFile').click());
+  $('imgFile').addEventListener('change', e => { const fs = e.target.files; addImages(fs).finally(() => { e.target.value = ''; }); });
+  B.addEventListener('paste', e => {
+    const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => f.type.startsWith('image/'));
+    if (!fs.length) return;
+    e.preventDefault(); rememberCaret(); addImages(fs);
+  });
+  $('viewer').addEventListener('click', () => $('viewer').classList.add('hidden'));
+
+  ['ckBtn', 'tbBtn'].forEach(id => {
+    $(id).addEventListener('pointerdown', e => e.preventDefault()); // キーボードを閉じない
+    $(id).addEventListener('click', () => insertBlock(id === 'ckBtn' ? 'check' : 'table'));
+  });
+
+  // ---------- タグ編集 ----------
+  function renderTags() {
+    const m = cur(); if (!m) return;
+    $('tagRow').innerHTML =
+      m.tags.map((t, i) => `<span class="etag"># ${esc(t)}<button data-i="${i}" aria-label="タグを外す">×</button></span>`).join('') +
+      `<input class="tag-input" id="tagInput" placeholder="＋ 新しいタグ" enterkeyhint="done" autocomplete="off">`;
+    const input = $('tagInput');
+    input.addEventListener('keydown', e => {
+      if (e.isComposing || e.keyCode === 229) return; // 日本語変換中のEnterは無視
+      if (e.key === 'Enter') { e.preventDefault(); addTag(input.value); }
+      else if (e.key === 'Backspace' && !input.value && m.tags.length) removeTag(m.tags.length - 1);
+    });
+    input.addEventListener('input', renderSuggest);
+    input.addEventListener('blur', () => setTimeout(() => { if (input.isConnected && input.value.trim()) addTag(input.value); }, 150));
+    renderSuggest();
+  }
+  // 過去に使ったタグを常に並べておき、タップで付けられる
+  function renderSuggest() {
+    const m = cur(); const input = $('tagInput'); if (!m || !input) return;
+    const v = input.value.trim().replace(/^#/, '').toLowerCase();
+    const cands = allTags().map(([t]) => t).filter(t => !m.tags.includes(t) && (!v || t.toLowerCase().includes(v)));
+    $('suggest').innerHTML = `<span class="lbl">過去のタグ</span>` + cands.map(t => `<button data-t="${esc(t)}">＋ ${esc(t)}</button>`).join('');
+    $('suggest').classList.toggle('hidden', !cands.length);
+  }
+  function addTag(raw) {
+    const m = cur(); if (!m) return;
+    const keep = document.activeElement === $('tagInput');
+    const t = raw.trim().replace(/^#+/, '').trim();
+    if (t && !m.tags.includes(t)) { m.tags.push(t); touch(); }
+    renderTags();
+    if (keep) $('tagInput').focus();
+  }
+  function removeTag(i) {
+    const m = cur(); if (!m) return;
+    const keep = document.activeElement === $('tagInput');
+    m.tags.splice(i, 1); touch(); renderTags();
+    if (keep) $('tagInput').focus();
+  }
+  $('tagRow').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) removeTag(+b.dataset.i); });
+  $('suggest').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  $('suggest').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) addTag(b.dataset.t); });
+
+  // ---------- ゴミ箱 ----------
+  function renderTrash() {
+    const items = memos.filter(m => m.deleted && !!m.hidden === hiddenMode).sort((a, b) => b.deleted - a.deleted);
+    $('emptyTrash').classList.toggle('hidden', !items.length);
+    $('trashList').innerHTML = items.length ? items.map(m => {
+      const left = Math.max(1, Math.ceil((m.deleted + TRASH_DAYS * DAY - Date.now()) / DAY));
+      return `<div class="trow" data-id="${m.id}">
+        <div class="tinfo"><div class="title">${esc(titleOf(m).title)}</div><div class="date">あと${left}日で完全に削除</div></div>
+        <button data-act="restore">復元</button><button class="red" data-act="purge">削除</button>
+      </div>`;
+    }).join('') : '<div class="empty">ゴミ箱は空です</div>';
+  }
+  $('trashBtn').addEventListener('click', () => { $('sheet').classList.add('hidden'); showView('trashView'); renderTrash(); });
+  $('trashBack').addEventListener('click', showList);
+  $('trashList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const id = b.closest('.trow').dataset.id, m = memos.find(x => x.id === id); if (!m) return;
+    if (b.dataset.act === 'restore') { m.deleted = null; persist(); renderTrash(); toast('復元しました'); }
+    else showConfirm('完全に削除しますか？', 'このメモは元に戻せなくなります。', '完全に削除', () => {
+      memos = memos.filter(x => x.id !== id); persist(); renderTrash();
+    });
+  });
+  $('emptyTrash').addEventListener('click', () => {
+    const n = memos.filter(m => m.deleted && !!m.hidden === hiddenMode).length;
+    showConfirm('ゴミ箱を空にしますか？', `${n}件のメモが完全に削除され、元に戻せなくなります。`, '空にする', () => {
+      memos = memos.filter(m => !(m.deleted && !!m.hidden === hiddenMode)); persist(); renderTrash();
+    });
+  });
+
+  // ---------- メニュー・バックアップ ----------
+  $('settingsBtn').addEventListener('click', () => {
+    const last = +lsGet(BK_KEY) || 0;
+    $('pwChangeBtn').classList.toggle('hidden', !hiddenMode);
+    $('sheetInfo').textContent = `メモ ${visible().length} 件・タグ ${allTags().length} 種類。最後のバックアップ：${last ? fmtDate(last) : 'まだありません'}。メモはこの端末の中だけに保存されています。`;
+    const tn = memos.filter(m => m.deleted && !!m.hidden === hiddenMode).length;
+    $('trashCount').textContent = tn ? `${tn} 件` : '';
+    $('sheet').classList.remove('hidden');
+  });
+  $('closeSheet').addEventListener('click', () => $('sheet').classList.add('hidden'));
+  $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').classList.add('hidden'); });
+
+  async function exportAll() {
+    flush();
+    const d = new Date();
+    const name = `memo-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
+    const images = {};
+    try {
+      const ids = new Set(); memos.forEach(m => m.floats.forEach(f => ids.add(f.id)));
+      for (const id of ids) { const r = await imgGet(id); if (r) images[id] = { type: r.type, data: bufToB64(r.buf) }; }
+    } catch (e) {}
+    const json = JSON.stringify({ app: 'memo', version: 4, exported: d.toISOString(), memos, images, vault: vStored() });   // 金庫は暗号化されたまま
+    const file = new File([json], name, { type: 'application/json' });
+    const done = () => { lsSet(BK_KEY, String(Date.now())); renderBanner(); toast('書き出しました'); };
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name }); done(); return;
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      if (e.name === 'NotAllowedError') {   // 画像の準備に時間がかかると、もう一度タップが必要になる
+        toast('準備ができました', '保存する', () => navigator.share({ files: [file], title: name }).then(done).catch(() => {}));
+        return;
+      }
+    }
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      done();
+    } catch (e) { toast('書き出せませんでした'); }
+  }
+  $('exportBtn').addEventListener('click', exportAll);
+  $('importBtn').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const incoming = Array.isArray(data) ? data : data.memos;
+      if (!Array.isArray(incoming)) throw new Error();
+      if (data.images && typeof data.images === 'object') {
+        for (const [id, v] of Object.entries(data.images)) {
+          try { if (v && v.data) await imgPut(id, { type: v.type || 'image/jpeg', buf: b64ToBuf(v.data) }); } catch (e) {}
+        }
+      }
+      let vaultNote = '';
+      if (data.vault && data.vault.ct) {
+        if (!vStored()) { lsSet(VAULT_KEY, JSON.stringify(data.vault)); vaultNote = '・金庫も復元'; }
+        else if (JSON.stringify(data.vault) !== lsGet(VAULT_KEY)) vaultNote = '・金庫は今のものを残しました';
+      }
+      let added = 0, updated = 0;
+      incoming.map(normalizeMemo).filter(Boolean).forEach(m => {
+        const ex = memos.find(y => y.id === m.id);
+        if (!ex) { memos.push(m); added++; }
+        else if (m.updated > ex.updated) { Object.assign(ex, m); updated++; }
+      });
+      persist(); renderList();
+      $('sheet').classList.add('hidden');
+      toast(`追加 ${added} 件・更新 ${updated} 件${vaultNote}`);
+    } catch (err) { toast('読み込めませんでした（形式が違うかも）'); }
+  });
+
+  // ---------- パスワード金庫（マスターパスワードから作った鍵で AES-GCM 暗号化） ----------
+  const VAULT_KEY = 'memo-app-vault', V_ITER = 310000;
+  let vKey = null, vSalt = null, vData = null, vEditing = null, vChanging = false;
+  function vStored() { try { return JSON.parse(lsGet(VAULT_KEY) || 'null'); } catch (e) { return null; } }
+  async function vDerive(pw, salt, iter) {
+    const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base,
+      { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function vSave() {   // 中身は暗号化した状態でだけ保存する
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, vKey, te.encode(JSON.stringify(vData)));
+    if (!lsSet(VAULT_KEY, JSON.stringify({ v: 1, iter: V_ITER, salt: bufToB64(vSalt), iv: bufToB64(iv), ct: bufToB64(ct) })))
+      throw new Error('save');
+  }
+  async function vSetPassword(pw) { vSalt = crypto.getRandomValues(new Uint8Array(16)); vKey = await vDerive(pw, vSalt, V_ITER); await vSave(); }
+  async function vOpen(pw) {
+    const s = vStored(), salt = new Uint8Array(b64ToBuf(s.salt));
+    const key = await vDerive(pw, salt, s.iter || V_ITER);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b64ToBuf(s.iv)) }, key, b64ToBuf(s.ct));  // 違うと失敗する
+    vData = JSON.parse(new TextDecoder().decode(pt));
+    if (!vData || !Array.isArray(vData.entries)) vData = { entries: [] };
+    vKey = key; vSalt = salt;
+  }
+  function vLock() { vKey = null; vSalt = null; vData = null; vEditing = null; vChanging = false; }
+  function renderVault() {
+    const has = !!vStored(), open = !!vKey && !vChanging;
+    $('vaultLocked').classList.toggle('hidden', open);
+    $('vaultOpen').classList.toggle('hidden', !open);
+    $('vaultLock').classList.toggle('hidden', !vKey);
+    if (!open) {
+      const two = !has || vChanging;
+      $('vp1').value = ''; $('vp2').value = ''; $('vpErr').textContent = '';
+      $('vp2').classList.toggle('hidden', !two);
+      $('vpCancel').classList.toggle('hidden', !vChanging);
+      $('vlTitle').textContent = vChanging ? '新しいマスターパスワード' : has ? 'パスワード金庫' : '金庫を作る';
+      $('vlMsg').textContent = vChanging ? '新しいマスターパスワードを2回入力してください。'
+        : has ? 'マスターパスワードを入力してください。'
+        : 'ここに保存する内容は、マスターパスワードで暗号化されます。英数字や記号を混ぜた、長めのパスワードがおすすめです（8文字以上）。忘れると誰にも開けられなくなるので、必ず覚えておいてください。';
+      $('vpOk').textContent = vChanging ? '変更する' : has ? '開く' : '金庫を作る';
+      return;
+    }
+    const q = $('vSearch').value.trim().toLowerCase();
+    const list = vData.entries.filter(e => !q || `${e.name} ${e.user} ${e.url}`.toLowerCase().includes(q))
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ja'));
+    $('vList').innerHTML = (list.length ? list.map(e => `<div class="vitem" data-id="${esc(e.id)}">
+        <div class="vi" data-v="edit"><div class="n">${esc(e.name || '（名前なし）')}</div><div class="u">${esc(e.user || '')}</div></div>
+        ${e.user ? '<button class="cp" data-v="cpu">ID</button>' : ''}${e.pass ? '<button class="cp" data-v="cpp">PW</button>' : ''}
+      </div>`).join('') : `<div class="empty">${vData.entries.length ? '該当する項目がありません' : 'まだ何も保存されていません<br>右下の ＋ から追加'}</div>`) +
+      `<div class="vfoot"><button class="vlink" data-v="change">マスターパスワードを変更</button></div>`;
+  }
+  async function vSubmit() {
+    const a = $('vp1').value, err = t => { $('vpErr').textContent = t; }, has = !!vStored();
+    if (!has || vChanging) {
+      if (a.length < 8) return err('8文字以上にしてください');
+      if (a !== $('vp2').value) return err('2回の入力が一致しません');
+    } else if (!a) return;
+    $('vpOk').disabled = true; err('確認中…');
+    try {
+      if (vChanging) { await vSetPassword(a); vChanging = false; toast('マスターパスワードを変更しました'); }
+      else if (!has) { vData = { entries: [] }; await vSetPassword(a); toast('金庫を作りました'); }
+      else {
+        try { await vOpen(a); }
+        catch (e) { err('パスワードが違います'); $('vp1').value = ''; $('vp1').focus(); return; }
+      }
+      $('vp1').blur(); $('vp2').blur();
+      renderVault();
+    } catch (e) { err('この環境では金庫が使えません'); }
+    finally { $('vpOk').disabled = false; }
+  }
+  $('vpOk').addEventListener('click', vSubmit);
+  ['vp1', 'vp2'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.isComposing || e.key !== 'Enter') return;
+    e.preventDefault();
+    if (id === 'vp1' && !$('vp2').classList.contains('hidden')) $('vp2').focus(); else vSubmit();
+  }));
+  $('vpCancel').addEventListener('click', () => { vChanging = false; renderVault(); });
+  $('vaultBtn').addEventListener('click', () => { $('sheet').classList.add('hidden'); showView('vaultView'); renderVault(); });
+  $('vaultBack').addEventListener('click', () => { vLock(); showList(); });
+  $('vaultLock').addEventListener('click', () => { vLock(); renderVault(); });
+  $('vSearch').addEventListener('input', renderVault);
+  $('vList').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b || !vData) return;
+    if (b.dataset.v === 'change') { vChanging = true; renderVault(); return; }
+    const it = e.target.closest('.vitem'), en = it && vData.entries.find(x => x.id === it.dataset.id); if (!en) return;
+    if (b.dataset.v === 'edit') vEditOpen(en);
+    else if (b.dataset.v === 'cpu') copyText(en.user, 'IDをコピーしました');
+    else if (b.dataset.v === 'cpp') copyText(en.pass, 'パスワードをコピーしました');
+  });
+  const VF = ['Name', 'Url', 'User', 'Pass', 'Note'];
+  function vEditOpen(en) {
+    vEditing = en ? en.id : null;
+    const x = en || {};
+    VF.forEach(k => { $('ve' + k).value = x[k.toLowerCase()] || ''; });
+    $('vePass').type = 'password'; $('veEye').textContent = '表示';
+    $('veTitle').textContent = en ? '編集' : '新規';
+    $('veDel').classList.toggle('hidden', !en);
+    showView('vEditView');
+  }
+  $('vAdd').addEventListener('click', () => vEditOpen(null));
+  $('veCancel').addEventListener('click', () => { showView('vaultView'); renderVault(); });
+  $('veEye').addEventListener('click', () => {
+    const p = $('vePass'), show = p.type === 'password';
+    p.type = show ? 'text' : 'password'; $('veEye').textContent = show ? '隠す' : '表示';
+  });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
+    const v = $(b.dataset.copy).value; if (v) copyText(v, b.dataset.copy === 'vePass' ? 'パスワードをコピーしました' : 'IDをコピーしました');
+  }));
+  $('veGen').addEventListener('click', () => {   // 記号入り16文字（見間違えやすい文字は除く）
+    const cs = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_?';
+    const r = crypto.getRandomValues(new Uint32Array(16));
+    $('vePass').value = Array.from(r, n => cs[n % cs.length]).join('');
+    $('vePass').type = 'text'; $('veEye').textContent = '隠す';
+  });
+  $('veSave').addEventListener('click', async () => {
+    if (!vKey || !vData) { showView('vaultView'); renderVault(); return; }
+    const v = {}; VF.forEach(k => { v[k.toLowerCase()] = $('ve' + k).value.trim(); });
+    v.pass = $('vePass').value;   // パスワードは前後の空白も含めてそのまま
+    if (!v.name && !v.user && !v.pass) { toast('サービス名・ID・パスワードのどれかを入れてください'); return; }
+    const now = Date.now();
+    let en = vEditing && vData.entries.find(x => x.id === vEditing);
+    if (en) Object.assign(en, v, { updated: now });
+    else vData.entries.push(Object.assign({ id: uid(), created: now, updated: now }, v));
+    try { await vSave(); } catch (e) { toast('保存できませんでした'); return; }
+    if (document.activeElement) document.activeElement.blur();
+    showView('vaultView'); renderVault(); toast('保存しました');
+  });
+  $('veDel').addEventListener('click', () => showConfirm('この項目を削除しますか？', '元に戻せません。', '削除する', async () => {
+    vData.entries = vData.entries.filter(x => x.id !== vEditing);
+    try { await vSave(); } catch (e) { toast('保存できませんでした'); }
+    showView('vaultView'); renderVault();
+  }));
+  // アプリを閉じたり切り替えたら金庫にも鍵をかける
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !vKey) return;
+    vLock();
+    if (!$('vEditView').classList.contains('hidden')) showView('vaultView');
+    if (!$('vaultView').classList.contains('hidden')) renderVault();
+  });
+
+  // ---------- 起動 ----------
+  load(); renderList(); gcImages();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
