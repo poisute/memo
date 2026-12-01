@@ -150,6 +150,24 @@
   .ci.done .cb{background:var(--accent);border-color:var(--accent)}
   .ci.done .cb svg{opacity:1}
   .cin{flex:1;min-width:0;border:0;outline:none;background:transparent;font-size:17px;padding:6px 0}
+  .bar .icon-btn{width:36px}
+  /* 箇条書き */
+  .blk.lst{background:none;border-color:transparent;padding:0 6px 4px}
+  .bh-r{display:flex;align-items:center;gap:4px}
+  .lmode{font-size:12px;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:4px 9px}
+  .li{display:flex;align-items:flex-start;gap:8px}
+  .li .mk{flex:none;min-width:20px;text-align:right;color:var(--muted);font-size:17px;line-height:1.6;padding-top:6px}
+  textarea.lin{display:block;resize:none;overflow:hidden;line-height:1.6;word-break:break-word}
+  .li .clink{margin-top:4px}
+  /* 並べ替えのつまみ */
+  .grip{flex:none;width:30px;height:38px;display:grid;place-items:center;color:#c4c4c6;touch-action:none;cursor:grab;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .ri.drag{background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.16);border-radius:10px;position:relative;z-index:3}
+  .ri.drag .grip{color:var(--accent)}
+  /* 入力していないとき（プレビュー）は、ブロックの見出しや追加ボタンを隠してすっきり見せる */
+  #editView:not(.typing) .blk:not(.editing) > .bh,
+  #editView:not(.typing) .additem{display:none}
+  #editView:not(.typing) .blk:not(.lst):not(.editing){padding-top:6px}
   .ci.done .cin{text-decoration:line-through;color:var(--muted)}
   .additem{font-size:14px;color:var(--accent);padding:6px 0 2px 34px}
   .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -312,6 +330,9 @@
     <span class="status" id="status"></span>
     <button class="icon-btn tool" id="pasteBtn" aria-label="貼り付け">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5V3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h4"/></svg>
+    </button>
+    <button class="icon-btn tool" id="lsBtn" aria-label="箇条書きを入れる">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="7" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="17" r="1.4" fill="currentColor"/><path d="M10 7h10M10 12h10M10 17h10"/></svg>
     </button>
     <button class="icon-btn tool" id="ckBtn" aria-label="チェックリストを入れる">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5"/><path d="M4.8 7.6l1.5 1.4 2.3-2.6"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M13.5 7.5h7.5M13.5 17.5h7.5"/></svg>
@@ -496,6 +517,7 @@
 
   const PIN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 2.5l6 6-2.2.6-4 4 .5 4.9-1.6 1.6-4.2-4.2L4.6 20.8l-1.4-1.4 5.4-5.4-4.2-4.2L6 8.2l4.9.5 4-4z"/></svg>';
   const LINK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+  const GRIP = '<span class="grip" aria-label="ドラッグで並べ替え"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.6"/><circle cx="10" cy="3" r="1.6"/><circle cx="4" cy="9" r="1.6"/><circle cx="10" cy="9" r="1.6"/><circle cx="4" cy="15" r="1.6"/><circle cx="10" cy="15" r="1.6"/></svg></span>';
   const CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
   // ---------- 小物 ----------
@@ -554,6 +576,10 @@
       if (b && b.t === 'check') {
         const items = (Array.isArray(b.items) ? b.items : []).map(i => ({ c: !!(i && i.c), v: String((i && i.v) || '') }));
         return { t: 'check', items: items.length ? items : [{ c: false, v: '' }] };
+      }
+      if (b && b.t === 'list') {
+        const items = (Array.isArray(b.items) ? b.items : []).map(i => ({ v: String((i && i.v) || '') }));
+        return { t: 'list', num: !!b.num, items: items.length ? items : [{ v: '' }] };
       }
       if (b && b.t === 'table') {
         let rows = (Array.isArray(b.rows) ? b.rows : []).map(r => Array.isArray(r) ? r.map(v => String(v == null ? '' : v)) : []);
@@ -674,11 +700,12 @@
       b.t === 'text' ? b.v :
       b.t === 'img' ? '[画像]' :
       b.t === 'check' ? b.items.filter(i => i.v.trim()).map(i => (i.c ? '☑ ' : '☐ ') + i.v).join('\n') :
+      b.t === 'list' ? b.items.filter(i => i.v.trim()).map((i, k) => (b.num ? `${k + 1}. ` : '・') + i.v).join('\n') :
       b.rows.filter(r => r.some(v => v.trim())).map(r => r.join(' | ')).join('\n')
     ).join('\n');
   }
   const hasContent = m => m.floats.length > 0 || m.blocks.some(b =>
-    b.t === 'text' ? b.v.trim() : b.t === 'img' ? true : b.t === 'check' ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim())));
+    b.t === 'text' ? b.v.trim() : b.t === 'img' ? true : (b.t === 'check' || b.t === 'list') ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim())));
   const isEmpty = m => !hasContent(m) && !m.tags.length;
   function titleOf(m) {
     const lines = plain(m).split('\n').map(s => s.trim()).filter(Boolean);
@@ -1083,13 +1110,26 @@
   }
   function blockHtml(b, bi, n, opt) {
       if (b.t === 'text') return (opt && opt.edit && opt.edit.bi === bi) ? textEdit(b, bi, n) : textView(b, bi, n);
+      if (b.t === 'list') {   // 箇条書き（・ と 1. を切り替えられる）
+        return `<div class="blk lst" data-bi="${bi}">
+          <div class="bh"><span>箇条書き</span><span class="bh-r">
+            <button class="lmode" data-act="lmode">${b.num ? '1. 番号' : '・ 点'}</button>
+            <button class="bx" data-act="delblk" aria-label="箇条書きを削除">×</button></span></div>
+          ${b.items.map((it, ii) => `<div class="li ri" data-ii="${ii}">
+            <span class="mk">${b.num ? (ii + 1) + '.' : '•'}</span>
+            <textarea class="cin lin" rows="1" data-bi="${bi}" data-ii="${ii}" enterkeyhint="next">${esc(it.v)}</textarea>
+            ${clinkHtml(it.v)}${b.items.length > 1 ? GRIP : ''}
+          </div>`).join('')}
+          <button class="additem" data-act="additem">＋ 項目を追加</button>
+        </div>`;
+      }
       if (b.t === 'check') {
         return `<div class="blk" data-bi="${bi}">
           <div class="bh"><span>チェックリスト</span><button class="bx" data-act="delblk" aria-label="チェックリストを削除">×</button></div>
-          ${b.items.map((it, ii) => `<div class="ci${it.c ? ' done' : ''}">
+          ${b.items.map((it, ii) => `<div class="ci ri${it.c ? ' done' : ''}" data-ii="${ii}">
             <button class="cb" data-act="toggle" data-ii="${ii}" aria-label="チェック">${CHECK_SVG}</button>
             <input class="cin" data-bi="${bi}" data-ii="${ii}" value="${esc(it.v)}" enterkeyhint="next" autocomplete="off">
-            ${clinkHtml(it.v)}
+            ${clinkHtml(it.v)}${b.items.length > 1 ? GRIP : ''}
           </div>`).join('')}
           <button class="additem" data-act="additem">＋ 項目を追加</button>
         </div>`;
@@ -1115,8 +1155,18 @@
         </div>
       </div>`;
   }
+  // 入力中かどうか（キーボードが出ているか）で、見出しの表示を切り替える
+  function updTyping() {
+    const a = document.activeElement;
+    $('editView').classList.toggle('typing', !!(a && B.contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')));
+  }
+  B.addEventListener('focusin', updTyping);
+  B.addEventListener('focusout', () => setTimeout(updTyping, 0));
+  // 見出しのボタンを押した瞬間にキーボードが閉じて、ボタンが消えてしまうのを防ぐ
+  B.addEventListener('pointerdown', e => { if (e.target.closest('.bh button, .additem, .tops button')) e.preventDefault(); });
   function afterRender(opt) {
-    B.querySelectorAll('textarea.tb, textarea.cell').forEach(autosize);
+    setTimeout(updTyping, 0);
+    B.querySelectorAll('textarea.tb, textarea.cell, textarea.lin').forEach(autosize);
     fitTables();
     renderFloats();
     updateCount();
@@ -1285,14 +1335,44 @@
   }
   B.addEventListener('pointerup', endResize);
   B.addEventListener('pointercancel', endResize);
-  B.addEventListener('touchmove', e => { if ((rz && rz.active) || fd) e.preventDefault(); }, { passive: false });  // 幅変更中は画面を動かさない
+  B.addEventListener('touchmove', e => { if ((rz && rz.active) || fd || ld) e.preventDefault(); }, { passive: false });
+
+  // ---------- 箇条書き・チェックリストの並べ替え（右端のつまみをドラッグ） ----------
+  let ld = null;
+  B.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.grip'); if (!g) return;
+    const row = g.closest('.ri'), blk = g.closest('.blk'), m = cur();
+    ld = { blk, row, b: m.blocks[+blk.dataset.bi], id: e.pointerId };
+    row.classList.add('drag');
+    try { blk.setPointerCapture(e.pointerId); } catch (_) {}   // 行を動かしても指を追えるよう、枠の方で受け取る
+    e.preventDefault();
+  });
+  B.addEventListener('pointermove', e => {
+    if (!ld || e.pointerId !== ld.id) return;
+    const rows = [...ld.blk.querySelectorAll('.ri')], i = rows.indexOf(ld.row), y = e.clientY;
+    const prev = rows[i - 1], next = rows[i + 1];
+    if (prev && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) prev.before(ld.row);
+    else if (next && y > next.getBoundingClientRect().top + next.offsetHeight / 2) next.after(ld.row);
+    const es = $('escroll'), er = es.getBoundingClientRect();   // 端まで来たら自動でスクロール
+    if (y < er.top + 40) es.scrollTop -= 10; else if (y > er.bottom - 40) es.scrollTop += 10;
+  });
+  function endListDrag() {
+    if (!ld) return;
+    const p = ld; ld = null;
+    p.row.classList.remove('drag');
+    const order = [...p.blk.querySelectorAll('.ri')].map(el => +el.dataset.ii);
+    if (order.some((v, k) => v !== k)) { p.b.items = order.map(k => p.b.items[k]); touch(); }
+    renderBlocks();
+  }
+  B.addEventListener('pointerup', endListDrag);
+  B.addEventListener('pointercancel', endListDrag);  // 幅変更中は画面を動かさない
   B.addEventListener('contextmenu', e => { if (e.target.closest('.tedit th')) e.preventDefault(); });
 
   B.addEventListener('input', e => {
     const m = cur(); const t = e.target; if (!m || t.dataset.bi === undefined) return;
     const b = m.blocks[+t.dataset.bi]; if (!b) return;
     if (t.classList.contains('tb')) { b.v = t.value; autosize(t); caretIntoView(t); }
-    else if (t.classList.contains('cin')) b.items[+t.dataset.ii].v = t.value;
+    else if (t.classList.contains('cin')) { b.items[+t.dataset.ii].v = t.value; if (t.tagName === 'TEXTAREA') autosize(t); }
     else if (t.classList.contains('cell')) { b.rows[+t.dataset.r][+t.dataset.c] = t.value; autosize(t); }
     touch(); updateCount();
   });
@@ -1302,6 +1382,7 @@
     return m.blocks.map(b =>
       b.t === 'text' ? b.v :
       b.t === 'check' ? b.items.filter(i => i.v.trim()).map(i => (i.c ? '☑ ' : '☐ ') + i.v).join('\n') :
+      b.t === 'list' ? b.items.filter(i => i.v.trim()).map((i, k) => (b.num ? `${k + 1}. ` : '・') + i.v).join('\n') :
       b.t === 'table' ? b.rows.filter(r => r.some(v => v.trim())).map(r => r.join(' | ')).join('\n') : ''
     ).filter(s => s !== '').join('\n').replace(/\s+$/, '');
   }
@@ -1311,7 +1392,7 @@
     const parts = [];
     m.blocks.forEach(b => {
       if (b.t === 'text') parts.push(...b.v.split('\n'));
-      else if (b.t === 'check') b.items.forEach(i => parts.push(i.v));
+      else if (b.t === 'check' || b.t === 'list') b.items.forEach(i => parts.push(i.v));
       else if (b.t === 'table') b.rows.forEach(r => parts.push(r.join('')));
     });
     const total = parts.reduce((a, s) => a + cpLen(s), 0), lines = parts.filter(s => s.trim()).length;
@@ -1347,7 +1428,7 @@
   B.addEventListener('focusout', e => {
     const t = e.target;
     if (t.classList && t.classList.contains('cin')) {   // チェック項目のリンクボタンを更新
-      const row = t.closest('.ci'), old = row && row.querySelector('.clink'), h = clinkHtml(t.value);
+      const row = t.closest('.ci, .li'), old = row && row.querySelector('.clink'), h = clinkHtml(t.value);
       if (old) old.remove();
       if (row && h) row.appendChild(htmlToEl(h));
       return;
@@ -1402,11 +1483,12 @@
     if (act === 'donetbl') {
       editTbl = null; if (document.activeElement) document.activeElement.blur(); renderBlocks(); return;
     }
+    if (act === 'lmode') { b.num = !b.num; touch(); renderBlocks(); return; }
     if (act === 'toggle') {
       const ii = +btn.dataset.ii; b.items[ii].c = !b.items[ii].c;
       btn.parentElement.classList.toggle('done', b.items[ii].c); touch();
     } else if (act === 'additem') {
-      b.items.push({ c: false, v: '' }); touch();
+      b.items.push(b.t === 'list' ? { v: '' } : { c: false, v: '' }); touch();
       renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${b.items.length - 1}"]` });
     } else if (act === 'addrow') {
       b.rows.push(b.rows[0].map(() => '')); touch();
@@ -1420,8 +1502,8 @@
       if (b.rows[0].length > 1) { b.rows.forEach(r => r.pop()); ensureW(b); touch(); renderBlocks(); }
     } else if (act === 'delblk') {
       const doit = () => { m.blocks.splice(bi, 1); normBlocks(m); caret = null; touch(); renderBlocks(); };
-      const has = b.t === 'img' ? true : b.t === 'check' ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim()));
-      const ttl = { img: '画像を削除しますか？', check: 'チェックリストを削除しますか？', table: '表を削除しますか？' }[b.t];
+      const has = b.t === 'img' ? true : (b.t === 'check' || b.t === 'list') ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim()));
+      const ttl = { img: '画像を削除しますか？', check: 'チェックリストを削除しますか？', list: '箇条書きを削除しますか？', table: '表を削除しますか？' }[b.t];
       if (has) showConfirm(ttl, b.t === 'img' ? '' : '中身も一緒に消えます。', '削除する', doit);
       else doit();
     }
@@ -1439,7 +1521,7 @@
         if (!(m.blocks[bi + 1] && m.blocks[bi + 1].t === 'text')) m.blocks.splice(bi + 1, 0, { t: 'text', v: '' });
         touch(); renderBlocks({ edit: { bi: bi + 1, pos: 0 } });
       } else {
-        b.items.splice(ii + 1, 0, { c: false, v: '' }); touch();
+        b.items.splice(ii + 1, 0, b.t === 'list' ? { v: '' } : { c: false, v: '' }); touch();
         renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${ii + 1}"]` });
       }
     } else if (e.key === 'Backspace' && !t.value && t.selectionStart === 0) {
@@ -1459,6 +1541,7 @@
     const m = cur(); if (!m) return;
     rememberCaret();
     const nb = kind === 'check' ? { t: 'check', items: [{ c: false, v: '' }] }
+             : kind === 'list' ? { t: 'list', num: false, items: [{ v: '' }] }
              : { t: 'table', rows: [['', '', ''], ['', '', ''], ['', '', '']], w: [COL_DEF, COL_DEF, COL_DEF] };
     const bi = (caret && m.blocks[caret.bi]) ? caret.bi : m.blocks.length - 1;
     const b = m.blocks[bi];
@@ -1472,7 +1555,7 @@
     normBlocks(m);
     const ni = m.blocks.indexOf(nb); caret = { bi: ni, pos: null }; touch();
     editTbl = kind === 'table' ? nb : null;
-    renderBlocks({ sel: kind === 'check' ? `.cin[data-bi="${ni}"][data-ii="0"]` : `.cell[data-bi="${ni}"][data-r="0"][data-c="0"]` });
+    renderBlocks({ sel: (kind === 'check' || kind === 'list') ? `.cin[data-bi="${ni}"][data-ii="0"]` : `.cell[data-bi="${ni}"][data-r="0"][data-c="0"]` });
   }
   // ---------- 貼り付けボタン（キーボードの長押しメニューを使わずに貼る） ----------
   const PASTE_OK = el => el && ((B.contains(el) && el.classList && (el.classList.contains('tb') || el.classList.contains('cin') || el.classList.contains('cell'))) || el.id === 'tagInput');
@@ -1541,9 +1624,9 @@
   });
   $('viewer').addEventListener('click', () => $('viewer').classList.add('hidden'));
 
-  ['ckBtn', 'tbBtn'].forEach(id => {
+  [['ckBtn', 'check'], ['lsBtn', 'list'], ['tbBtn', 'table']].forEach(([id, kind]) => {
     $(id).addEventListener('pointerdown', e => e.preventDefault()); // キーボードを閉じない
-    $(id).addEventListener('click', () => insertBlock(id === 'ckBtn' ? 'check' : 'table'));
+    $(id).addEventListener('click', () => insertBlock(kind));
   });
 
   // ---------- タグ編集 ----------
@@ -1879,7 +1962,7 @@
   // ---------- キーボード対策 ----------
   // iPhoneはキーボードが出ると画面全体を上にずらすので、上のボタン列が隠れてしまう。
   // 見えている範囲（visualViewport）に画面を合わせて、上のボタン列を常に表示する。
-  const APP_VER = 16;
+  const APP_VER = 19;
   $('appVer').textContent = `バージョン ${APP_VER}`;
   const ES = $('escroll');
   // ページ全体は絶対に動かさず、アプリの高さを「キーボードを除いた見えている高さ」に合わせる
@@ -1936,7 +2019,7 @@
 
   // ---------- 起動 ----------
   load(); renderList(); gcImages();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();
