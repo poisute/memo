@@ -1,6 +1,6 @@
 // オフラインでも起動できるようにするためのファイル
 // アプリを更新したら CACHE の数字を上げる
-const CACHE = 'memo-v12';
+const CACHE = 'memo-v16';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

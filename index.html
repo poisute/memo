@@ -18,7 +18,7 @@
     --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  html,body{position:fixed;inset:0;width:100%;overflow:hidden;margin:0;height:100%;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
     overscroll-behavior:none}
   button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -91,7 +91,7 @@
   .suggest .lbl{flex:none;font-size:12px;color:var(--muted)}
   .suggest button{flex:none;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;color:#555}
   /* 編集画面：上のボタン列は固定、タグ・文字数は本文と一緒にスクロール */
-  #escroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--surface)}
+  #escroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--surface)}
   #escroll .tagrow,#escroll .suggest,#escroll .einfo{background:var(--bg)}
   #escroll .einfo{border-bottom:1px solid var(--line)}
   #blocks{position:relative;background:var(--surface);padding:10px 0 calc(var(--safe-bottom) + 30px);min-height:60vh}
@@ -244,6 +244,7 @@
   .sheet p{font-size:13px;color:var(--muted);margin:0 0 14px;line-height:1.6}
   .row-btn{display:flex;justify-content:space-between;width:100%;text-align:left;padding:14px 4px;border-top:1px solid var(--line);font-size:16px}
   .row-btn.blue{color:var(--accent)}
+  .ver{font-size:11px;color:var(--muted);text-align:center;margin:10px 0 0}
   .row-btn .sub{color:var(--muted);font-size:14px}
   .pc{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
     padding:calc(var(--safe-top) + 60px) 20px calc(var(--safe-bottom) + 24px);color:#fff;
@@ -309,6 +310,9 @@
       メモ
     </button>
     <span class="status" id="status"></span>
+    <button class="icon-btn tool" id="pasteBtn" aria-label="貼り付け">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5V3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h4"/></svg>
+    </button>
     <button class="icon-btn tool" id="ckBtn" aria-label="チェックリストを入れる">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5"/><path d="M4.8 7.6l1.5 1.4 2.3-2.6"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M13.5 7.5h7.5M13.5 17.5h7.5"/></svg>
     </button>
@@ -410,6 +414,7 @@
     <button class="row-btn" id="trashBtn">ゴミ箱 <span class="sub" id="trashCount"></span></button>
     <button class="row-btn hidden" id="pwChangeBtn">パスコードを変更</button>
     <button class="row-btn" id="closeSheet">閉じる</button>
+    <p class="ver" id="appVer"></p>
     <input type="file" id="importFile" accept="application/json,.json" class="hidden">
   </div>
 </div>
@@ -771,7 +776,7 @@
     $('tagFilter').innerHTML =
       `<button class="chip ${activeTag ? '' : 'on'}" data-tag="">すべて</button>` +
       (favN ? `<button class="chip ${activeTag === FAV ? 'on' : ''}" data-tag="${FAV}">★ お気に入り <span class="count">${favN}</span></button>` : '') +
-      tags.map(([t, n]) => `<button class="chip ${t === activeTag ? 'on' : ''}" data-tag="${esc(t)}" style="${t === activeTag ? chipOnStyle(t) : ''}">${t === activeTag ? '' : dotHtml(t)}# ${esc(t)} <span class="count">${n}</span></button>`).join('');
+      tags.map(([t, n]) => `<button class="chip ${t === activeTag ? 'on' : ''}" data-tag="${esc(t)}" style="${t === activeTag ? chipOnStyle(t) : ''}">${t === activeTag ? '' : dotHtml(t)}${esc(t)} <span class="count">${n}</span></button>`).join('');
     $('tagFilter').classList.toggle('hidden', !tags.length && !favN);
     renderBanner();
 
@@ -798,7 +803,7 @@
           ${im ? `<img class="thumb" data-img="${esc(im.id)}" alt="">` : ''}
           <div class="title">${m.pin ? `<span class="pinmark">${PIN_SVG}</span>` : ''}${m.fav ? '<span class="star">★</span>' : ''}<span class="t">${esc(title)}</span></div>
           ${rest ? `<div class="snippet">${esc(rest)}</div>` : ''}
-          <div class="meta"><span class="date">${fmtDate(m.updated)}</span>${m.tags.map(t => `<span class="tag" style="${tagStyle(t)}"># ${esc(t)}</span>`).join('')}</div>
+          <div class="meta"><span class="date">${fmtDate(m.updated)}</span>${m.tags.map(t => `<span class="tag" style="${tagStyle(t)}">${esc(t)}</span>`).join('')}</div>
         </div>
       </div>`;
     }).join('');
@@ -1035,7 +1040,11 @@
     flush(); trashMemo(m);
   });
 
-  function autosize(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  function autosize(t) {   // 高さを測り直す間に本文のスクロール位置が飛ばないように、位置を保存して戻す
+    const es = $('escroll'), st = es.scrollTop;
+    t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
+    if (es.scrollTop !== st) es.scrollTop = st;
+  }
   const PH = 'ここに書く…（自動で保存されます）';
   const htmlToEl = h => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   // 文章は「表示（リンクが押せる）」と「入力中（テキスト欄）」を切り替える
@@ -1282,7 +1291,7 @@
   B.addEventListener('input', e => {
     const m = cur(); const t = e.target; if (!m || t.dataset.bi === undefined) return;
     const b = m.blocks[+t.dataset.bi]; if (!b) return;
-    if (t.classList.contains('tb')) { b.v = t.value; autosize(t); }
+    if (t.classList.contains('tb')) { b.v = t.value; autosize(t); caretIntoView(t); }
     else if (t.classList.contains('cin')) b.items[+t.dataset.ii].v = t.value;
     else if (t.classList.contains('cell')) { b.rows[+t.dataset.r][+t.dataset.c] = t.value; autosize(t); }
     touch(); updateCount();
@@ -1465,6 +1474,45 @@
     editTbl = kind === 'table' ? nb : null;
     renderBlocks({ sel: kind === 'check' ? `.cin[data-bi="${ni}"][data-ii="0"]` : `.cell[data-bi="${ni}"][data-r="0"][data-c="0"]` });
   }
+  // ---------- 貼り付けボタン（キーボードの長押しメニューを使わずに貼る） ----------
+  const PASTE_OK = el => el && ((B.contains(el) && el.classList && (el.classList.contains('tb') || el.classList.contains('cin') || el.classList.contains('cell'))) || el.id === 'tagInput');
+  async function pasteFromClipboard() {
+    const m = cur(); if (!m) return;
+    let el = document.activeElement;
+    const target = PASTE_OK(el) ? el : null;
+    let text = '';
+    try { text = await navigator.clipboard.readText(); }
+    catch (e) { toast('クリップボードを読めませんでした'); return; }
+    text = (text || '').replace(/\r\n?/g, '\n');
+    if (!text) { toast('コピーされた文字がありません'); return; }
+    el = target && target.isConnected ? target : null;
+    if (!el) {   // 何も選んでいないときは、最後にカーソルがあった場所（なければ最後の文章の末尾）へ
+      const bi = (caret && m.blocks[caret.bi] && m.blocks[caret.bi].t === 'text') ? caret.bi : m.blocks.length - 1;
+      const pos = (caret && caret.bi === bi && caret.pos != null) ? caret.pos : 'end';
+      el = B.querySelector(`textarea.tb[data-bi="${bi}"]`);
+      if (el) focusText(el, pos); else { editText(bi, pos); el = B.querySelector(`textarea.tb[data-bi="${bi}"]`); }
+      if (!el) return;
+    }
+    // チェックリストに複数行を貼ったら、1行ずつ項目にする
+    if (el.classList.contains('cin') && text.includes('\n')) {
+      const lines = text.split('\n').filter(l => l.trim());
+      const bi = +el.dataset.bi, ii = +el.dataset.ii, b = m.blocks[bi];
+      const before = el.value.slice(0, el.selectionStart), after = el.value.slice(el.selectionEnd);
+      const extra = lines.slice(1).map(v => ({ c: false, v }));
+      b.items[ii].v = before + (lines[0] || '') + (extra.length ? '' : after);
+      if (extra.length) extra[extra.length - 1].v += after;
+      b.items.splice(ii + 1, 0, ...extra);
+      touch(); renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${ii + extra.length}"]`, pos: 'end' });
+      toast(`${lines.length}項目を貼り付けました`); return;
+    }
+    const t = (el.classList.contains('cin') || el.id === 'tagInput') ? text.replace(/\n+/g, ' ') : text;
+    el.setRangeText(t, el.selectionStart, el.selectionEnd, 'end');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    toast(`${cpLen(t).toLocaleString()}文字を貼り付けました`);
+  }
+  $('pasteBtn').addEventListener('pointerdown', e => { e.preventDefault(); rememberCaret(); });   // キーボードとカーソル位置を保つ
+  $('pasteBtn').addEventListener('click', pasteFromClipboard);
+
   // 画像：ボタンから写真を選ぶ／貼り付け（対応している場合）
   async function addImages(files) {
     files = [...files].filter(f => f && f.type && f.type.startsWith('image/'));
@@ -1502,7 +1550,7 @@
   function renderTags() {
     const m = cur(); if (!m) return;
     $('tagRow').innerHTML =
-      m.tags.map((t, i) => `<span class="etag" style="${tagStyle(t)}"><span class="nm" data-ct="${esc(t)}"># ${esc(t)}</span><button data-i="${i}" aria-label="タグを外す">×</button></span>`).join('') +
+      m.tags.map((t, i) => `<span class="etag" style="${tagStyle(t)}"><span class="nm" data-ct="${esc(t)}">${esc(t)}</span><button data-i="${i}" aria-label="タグを外す">×</button></span>`).join('') +
       `<input class="tag-input" id="tagInput" placeholder="＋ 新しいタグ" enterkeyhint="done" autocomplete="off">`;
     const input = $('tagInput');
     input.addEventListener('keydown', e => {
@@ -1517,7 +1565,7 @@
   // 過去に使ったタグを常に並べておき、タップで付けられる
   function renderSuggest() {
     const m = cur(); const input = $('tagInput'); if (!m || !input) return;
-    const v = input.value.trim().replace(/^#/, '').toLowerCase();
+    const v = input.value.trim().toLowerCase();
     const cands = allTags().map(([t]) => t).filter(t => !m.tags.includes(t) && (!v || t.toLowerCase().includes(v)));
     $('suggest').innerHTML = `<span class="lbl">過去のタグ</span>` + cands.map(t => `<button data-t="${esc(t)}">${dotHtml(t)} ＋ ${esc(t)}</button>`).join('');
     $('suggest').classList.toggle('hidden', !cands.length);
@@ -1525,7 +1573,7 @@
   function addTag(raw) {
     const m = cur(); if (!m) return;
     const keep = document.activeElement === $('tagInput');
-    const t = raw.trim().replace(/^#+/, '').trim();
+    const t = raw.trim();   // 入力した文字をそのままタグにする
     if (t && !m.tags.includes(t)) { m.tags.push(t); touch(); }
     renderTags();
     if (keep) $('tagInput').focus();
@@ -1546,11 +1594,11 @@
   function renderTagSheet() {
     const tags = allTags();
     $('tagColorList').innerHTML = tags.length ? tags.map(([t, n]) => `<button class="tcrow" data-ct="${esc(t)}">
-        <i class="sw${tagColor(t) ? '' : ' none'}" style="${tagColor(t) ? `background:${tagColor(t)}` : ''}"></i># ${esc(t)}<span class="sub">${n}件</span></button>`).join('')
+        <i class="sw${tagColor(t) ? '' : ' none'}" style="${tagColor(t) ? `background:${tagColor(t)}` : ''}"></i>${esc(t)}<span class="sub">${n}件</span></button>`).join('')
       : '<p>タグがまだありません。メモの編集画面でタグを付けると、ここに並びます。</p>';
   }
   function openColor(t) {
-    csTag = t; $('csTitle').textContent = `# ${t} の色`;
+    csTag = t; $('csTitle').textContent = `「${t}」の色`;
     renderColorSheet(); $('colorSheet').classList.remove('hidden');
   }
   function renderColorSheet() {
@@ -1558,7 +1606,7 @@
     $('swatches').innerHTML = PRESETS.map(p => `<button class="sw${c === p ? ' on' : ''}" data-c="${p}" style="background:${p}" aria-label="${p}"></button>`).join('');
     $('csPicker').value = c || '#3366E6';
     if (document.activeElement !== $('csHex')) $('csHex').value = c || '';
-    $('csPreview').innerHTML = `<span class="tag" style="${tagStyle(csTag)}"># ${esc(csTag)}</span>`;
+    $('csPreview').innerHTML = `<span class="tag" style="${tagStyle(csTag)}">${esc(csTag)}</span>`;
   }
   function setTagColor(c) {
     if (c) tagColors[csTag] = ('#' + HEX_RE.exec(c)[1]).toUpperCase(); else delete tagColors[csTag];
@@ -1831,19 +1879,60 @@
   // ---------- キーボード対策 ----------
   // iPhoneはキーボードが出ると画面全体を上にずらすので、上のボタン列が隠れてしまう。
   // 見えている範囲（visualViewport）に画面を合わせて、上のボタン列を常に表示する。
+  const APP_VER = 16;
+  $('appVer').textContent = `バージョン ${APP_VER}`;
+  const ES = $('escroll');
+  // ページ全体は絶対に動かさず、アプリの高さを「キーボードを除いた見えている高さ」に合わせる
   function fitViewport() {
-    const vv = window.visualViewport; if (!vv) return;
+    const vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
+    if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) {
+      window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
+    }
+    const top = vv ? Math.max(0, vv.offsetTop) : 0;
     document.querySelectorAll('.view').forEach(v => {
-      v.style.top = vv.offsetTop + 'px'; v.style.bottom = 'auto'; v.style.height = vv.height + 'px';
+      v.style.top = top + 'px'; v.style.bottom = 'auto'; v.style.height = h + 'px';
     });
+    const a = document.activeElement;
+    if (a && a.classList && a.classList.contains('tb')) caretIntoView(a);
   }
+  let vvRaf = 0;
+  const onVV = () => { cancelAnimationFrame(vvRaf); vvRaf = requestAnimationFrame(fitViewport); };
   if (window.visualViewport) {
-    let raf = 0;
-    const onVV = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitViewport); };
     window.visualViewport.addEventListener('resize', onVV);
     window.visualViewport.addEventListener('scroll', onVV);
-    fitViewport();
   }
+  window.addEventListener('scroll', onVV);
+  window.addEventListener('resize', onVV);
+  // 入力欄にフォーカスしたとき、キーボードが出きるまで何度か合わせ直す
+  document.addEventListener('focusin', () => { [50, 350].forEach(ms => setTimeout(fitViewport, ms)); });
+  // 改行する前に、先に1行分の余裕を作っておく（iPhoneが画面ごと動かすのを防ぐ）
+  B.addEventListener('keydown', e => {
+    const t = e.target;
+    if (e.key === 'Enter' && !e.isComposing && t.classList && t.classList.contains('tb')) caretIntoView(t, true);
+  });
+  document.addEventListener('focusout', () => { setTimeout(fitViewport, 100); });
+
+  // 入力中の行（カーソルの位置）が、キーボードに隠れないように本文をスクロールする
+  let mirror = null;
+  function caretIntoView(ta, nextLine) {
+    if (!ta || !ta.isConnected || document.activeElement !== ta) return;
+    if (!mirror) {
+      mirror = document.createElement('div');
+      mirror.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word;box-sizing:border-box;padding-bottom:0';
+      document.body.appendChild(mirror);
+    }
+    const cs = getComputedStyle(ta);
+    ['fontSize', 'fontFamily', 'lineHeight', 'letterSpacing', 'paddingLeft', 'paddingRight', 'paddingTop'].forEach(k => { mirror.style[k] = cs[k]; });
+    mirror.style.width = ta.clientWidth + 'px';
+    mirror.textContent = ta.value.slice(0, ta.selectionEnd) + '\u200b';
+    const lh = parseFloat(cs.lineHeight) || 28;
+    const tr = ta.getBoundingClientRect(), er = ES.getBoundingClientRect();
+    const caretBottom = tr.top + mirror.offsetHeight + (nextLine ? lh : 0), caretTop = caretBottom - lh;
+    const margin = 56;   // キーボードのすぐ上に少し余白を残す
+    if (caretBottom > er.bottom - margin) ES.scrollTop += caretBottom - (er.bottom - margin);
+    else if (caretTop < er.top + 8) ES.scrollTop -= (er.top + 8) - caretTop;
+  }
+  fitViewport();
 
   // ---------- 起動 ----------
   load(); renderList(); gcImages();
