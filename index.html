@@ -82,14 +82,19 @@
   .tagrow{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 6px;align-items:center;background:var(--bg)}
   .etag{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--accent);background:var(--accent-soft);
     border-radius:8px;padding:4px 6px 4px 10px}
-  .etag button{width:20px;height:20px;border-radius:10px;display:grid;place-items:center;color:var(--accent);font-size:16px;line-height:1}
+  .etag button{width:20px;height:20px;border-radius:10px;display:grid;place-items:center;color:inherit;font-size:16px;line-height:1}
+  .etag .nm{cursor:pointer}
   .tag-input{border:1px dashed #c9c9c4;border-radius:8px;padding:4px 10px;font-size:16px;width:120px;background:transparent;outline:none}
   .tag-input:focus{border-color:var(--accent);border-style:solid;background:#fff}
   .suggest{display:flex;gap:6px;overflow-x:auto;padding:0 16px 10px;scrollbar-width:none;background:var(--bg);align-items:center}
   .suggest::-webkit-scrollbar{display:none}
   .suggest .lbl{flex:none;font-size:12px;color:var(--muted)}
   .suggest button{flex:none;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;color:#555}
-  #blocks{position:relative;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--surface);padding:10px 0 calc(var(--safe-bottom) + 30px)}
+  /* 編集画面：上のボタン列は固定、タグ・文字数は本文と一緒にスクロール */
+  #escroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--surface)}
+  #escroll .tagrow,#escroll .suggest,#escroll .einfo{background:var(--bg)}
+  #escroll .einfo{border-bottom:1px solid var(--line)}
+  #blocks{position:relative;background:var(--surface);padding:10px 0 calc(var(--safe-bottom) + 30px);min-height:60vh}
   textarea.tb{display:block;width:100%;border:0;outline:none;resize:none;background:transparent;padding:6px 18px;
     font-size:17px;line-height:1.7;overflow:hidden;min-height:2.6em}
   textarea.tb.last{min-height:45vh}
@@ -218,7 +223,22 @@
 
   /* ---- シート・トースト ---- */
   .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:flex-end;z-index:10}
-  .sheet{width:100%;background:var(--surface);border-radius:18px 18px 0 0;padding:10px 16px calc(var(--safe-bottom) + 20px)}
+  .sheet{width:100%;max-height:88vh;overflow-y:auto;background:var(--surface);border-radius:18px 18px 0 0;padding:10px 16px calc(var(--safe-bottom) + 20px)}
+  /* タグの色 */
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+  .stripe{position:absolute;left:0;top:0;bottom:0;width:5px}
+  .swatches{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin:8px 4px 16px}
+  .sw{aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+  .sw.on{outline:3px solid var(--text);outline-offset:2px}
+  .cs-row{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+  .cs-row .lb{font-size:13px;color:var(--muted);flex:none}
+  #csPicker{width:48px;height:38px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff;flex:none}
+  #csHex{flex:1;min-width:0;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:ui-monospace,Menlo,monospace;outline:none}
+  .cs-preview{display:flex;gap:8px;align-items:center;margin:2px 0 6px;min-height:26px}
+  .tcrow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 4px;border-top:1px solid var(--line);font-size:16px;text-align:left}
+  .tcrow .sub{margin-left:auto;color:var(--muted);font-size:13px}
+  .tcrow .sw{width:24px;height:24px;flex:none}
+  .tcrow .sw.none{background:repeating-linear-gradient(45deg,#fff 0 4px,#e6e6e2 4px 8px)}
   .sheet .grab{width:40px;height:5px;border-radius:3px;background:#ddd;margin:0 auto 14px}
   .sheet h2{font-size:17px;margin:0 0 4px}
   .sheet p{font-size:13px;color:var(--muted);margin:0 0 14px;line-height:1.6}
@@ -302,10 +322,12 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
     </button>
   </header>
+  <div id="escroll">
   <div class="tagrow" id="tagRow"></div>
   <div class="suggest hidden" id="suggest"></div>
   <div class="einfo"><span id="count"></span><button id="copyAll">全文コピー</button></div>
   <div id="blocks"></div>
+  </div>
   <input type="file" id="imgFile" accept="image/*" multiple class="hidden">
 </section>
 
@@ -383,11 +405,37 @@
     <p id="sheetInfo"></p>
     <button class="row-btn blue" id="exportBtn">すべてのメモを書き出す</button>
     <button class="row-btn blue" id="importBtn">バックアップから読み込む</button>
+    <button class="row-btn" id="tagColorBtn">タグの色</button>
     <button class="row-btn" id="vaultBtn">パスワード金庫</button>
     <button class="row-btn" id="trashBtn">ゴミ箱 <span class="sub" id="trashCount"></span></button>
     <button class="row-btn hidden" id="pwChangeBtn">パスコードを変更</button>
     <button class="row-btn" id="closeSheet">閉じる</button>
     <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+  </div>
+</div>
+
+<!-- タグ一覧（色の設定） -->
+<div class="sheet-bg hidden" id="tagSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2>タグの色</h2>
+    <p>タグを選んで色を決めると、メモ一覧の左端とタグがその色になります。</p>
+    <div id="tagColorList"></div>
+    <button class="row-btn" id="tagSheetClose">閉じる</button>
+  </div>
+</div>
+
+<!-- 色を選ぶ -->
+<div class="sheet-bg hidden" id="colorSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2 id="csTitle"></h2>
+    <div class="cs-preview" id="csPreview"></div>
+    <div class="swatches" id="swatches"></div>
+    <div class="cs-row"><span class="lb">自由に選ぶ</span><input type="color" id="csPicker" aria-label="色を選ぶ">
+      <input id="csHex" maxlength="7" placeholder="#3366E6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
+    <button class="row-btn" id="csNone">色なしにする</button>
+    <button class="row-btn" id="csClose">完了</button>
   </div>
 </div>
 
@@ -664,6 +712,33 @@
   window.addEventListener('pagehide', flush);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
+  // ---------- タグの色 ----------
+  const TC_KEY = 'memo-app-tagcolors';
+  const PRESETS = ['#E5484D', '#F76B15', '#F5A524', '#E2C400', '#8BC34A', '#46A758', '#12A594',
+                   '#0EA5E9', '#3366E6', '#6E56CF', '#AB4ABA', '#D6409F', '#8D6E63', '#6B7280'];
+  const HEX_RE = /^#?([0-9a-f]{6})$/i;
+  let tagColors = {};
+  try { const o = JSON.parse(lsGet(TC_KEY) || '{}'); if (o && typeof o === 'object') Object.entries(o).forEach(([k, v]) => { if (HEX_RE.test(v)) tagColors[k] = v.toUpperCase(); }); } catch (e) {}
+  const tagColor = t => tagColors[t] || null;
+  const rgbOf = h => { const n = parseInt(HEX_RE.exec(h)[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const lumOf = ([r, g, b]) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  function tagStyle(t) {   // 薄い背景＋読める濃さの文字色（明るい色は文字だけ少し暗くする）
+    const c = tagColor(t); if (!c) return '';
+    const rgb = rgbOf(c), L = lumOf(rgb), k = L > 0.62 ? 0.5 : L > 0.45 ? 0.28 : 0;
+    const [r, g, b] = rgb, d = v => Math.round(v * (1 - k));
+    return `background:rgba(${r},${g},${b},.16);color:rgb(${d(r)},${d(g)},${d(b)})`;
+  }
+  function chipOnStyle(t) {
+    const c = tagColor(t); if (!c) return '';
+    return `background:${c};border-color:${c};color:${lumOf(rgbOf(c)) > 0.62 ? '#1d1d1f' : '#fff'}`;
+  }
+  const dotHtml = t => tagColor(t) ? `<i class="dot" style="background:${tagColor(t)}"></i>` : '';
+  function stripeHtml(m) {   // 一覧の左端の色帯（タグが複数なら色を縦に並べる）
+    const cs = [...new Set(m.tags.map(tagColor).filter(Boolean))]; if (!cs.length) return '';
+    const st = cs.map((c, i) => `${c} ${i / cs.length * 100}% ${(i + 1) / cs.length * 100}%`).join(',');
+    return `<span class="stripe" style="background:linear-gradient(to bottom,${st})"></span>`;
+  }
+
   // ---------- バックアップのお知らせ ----------
   function backupMsg() {
     if (hiddenMode) return null;
@@ -696,7 +771,7 @@
     $('tagFilter').innerHTML =
       `<button class="chip ${activeTag ? '' : 'on'}" data-tag="">すべて</button>` +
       (favN ? `<button class="chip ${activeTag === FAV ? 'on' : ''}" data-tag="${FAV}">★ お気に入り <span class="count">${favN}</span></button>` : '') +
-      tags.map(([t, n]) => `<button class="chip ${t === activeTag ? 'on' : ''}" data-tag="${esc(t)}"># ${esc(t)} <span class="count">${n}</span></button>`).join('');
+      tags.map(([t, n]) => `<button class="chip ${t === activeTag ? 'on' : ''}" data-tag="${esc(t)}" style="${t === activeTag ? chipOnStyle(t) : ''}">${t === activeTag ? '' : dotHtml(t)}# ${esc(t)} <span class="count">${n}</span></button>`).join('');
     $('tagFilter').classList.toggle('hidden', !tags.length && !favN);
     renderBanner();
 
@@ -719,10 +794,11 @@
         ${hiddenMode ? `<button class="act hide"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${hiddenMode ? '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.3 6.3C3.6 8.1 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.2-1.5"/>'}</svg><span>戻す</span></button>` : ''}
         <button class="act del"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>削除</span></button>
         <div class="card${im ? ' has-thumb' : ''}" role="button">
+          ${stripeHtml(m)}
           ${im ? `<img class="thumb" data-img="${esc(im.id)}" alt="">` : ''}
           <div class="title">${m.pin ? `<span class="pinmark">${PIN_SVG}</span>` : ''}${m.fav ? '<span class="star">★</span>' : ''}<span class="t">${esc(title)}</span></div>
           ${rest ? `<div class="snippet">${esc(rest)}</div>` : ''}
-          <div class="meta"><span class="date">${fmtDate(m.updated)}</span>${m.tags.map(t => `<span class="tag"># ${esc(t)}</span>`).join('')}</div>
+          <div class="meta"><span class="date">${fmtDate(m.updated)}</span>${m.tags.map(t => `<span class="tag" style="${tagStyle(t)}"># ${esc(t)}</span>`).join('')}</div>
         </div>
       </div>`;
     }).join('');
@@ -932,7 +1008,7 @@
     showView('editView');
     renderTags();
     renderBlocks(focus ? { edit: { bi: 0, pos: 0 } } : null);
-    B.scrollTop = 0;
+    $('escroll').scrollTop = 0;
   }
   function closeMemo() {
     flush();
@@ -1401,7 +1477,7 @@
         await imgPut(id, { type: blob.type, buf: await blob.arrayBuffer() });
         const m = cur(); if (!m) return;
         const W = B.clientWidth || 360, fw = h / w > 1.3 ? 0.5 : 0.7;   // 縦長の写真は少し小さめに
-        const nf = normFloat({ id, iw: w, ih: h, x: (1 - fw) / 2, y: (B.scrollTop + 40) / W + m.floats.length % 4 * 0.04, w: fw });
+        const nf = normFloat({ id, iw: w, ih: h, x: (1 - fw) / 2, y: (Math.max(0, $('escroll').scrollTop - B.offsetTop) + 40) / W + m.floats.length % 4 * 0.04, w: fw });
         m.floats.push(nf); selF = nf; touch(); renderFloats();
       } catch (e) { console.error('addImage', e); toast('画像を追加できませんでした'); return; }
     }
@@ -1426,7 +1502,7 @@
   function renderTags() {
     const m = cur(); if (!m) return;
     $('tagRow').innerHTML =
-      m.tags.map((t, i) => `<span class="etag"># ${esc(t)}<button data-i="${i}" aria-label="タグを外す">×</button></span>`).join('') +
+      m.tags.map((t, i) => `<span class="etag" style="${tagStyle(t)}"><span class="nm" data-ct="${esc(t)}"># ${esc(t)}</span><button data-i="${i}" aria-label="タグを外す">×</button></span>`).join('') +
       `<input class="tag-input" id="tagInput" placeholder="＋ 新しいタグ" enterkeyhint="done" autocomplete="off">`;
     const input = $('tagInput');
     input.addEventListener('keydown', e => {
@@ -1443,7 +1519,7 @@
     const m = cur(); const input = $('tagInput'); if (!m || !input) return;
     const v = input.value.trim().replace(/^#/, '').toLowerCase();
     const cands = allTags().map(([t]) => t).filter(t => !m.tags.includes(t) && (!v || t.toLowerCase().includes(v)));
-    $('suggest').innerHTML = `<span class="lbl">過去のタグ</span>` + cands.map(t => `<button data-t="${esc(t)}">＋ ${esc(t)}</button>`).join('');
+    $('suggest').innerHTML = `<span class="lbl">過去のタグ</span>` + cands.map(t => `<button data-t="${esc(t)}">${dotHtml(t)} ＋ ${esc(t)}</button>`).join('');
     $('suggest').classList.toggle('hidden', !cands.length);
   }
   function addTag(raw) {
@@ -1460,7 +1536,48 @@
     m.tags.splice(i, 1); touch(); renderTags();
     if (keep) $('tagInput').focus();
   }
-  $('tagRow').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) removeTag(+b.dataset.i); });
+  $('tagRow').addEventListener('click', e => {
+    const b = e.target.closest('button[data-i]'); if (b) { removeTag(+b.dataset.i); return; }
+    const n = e.target.closest('[data-ct]'); if (n) openColor(n.dataset.ct);   // タグ名をタップで色を変える
+  });
+
+  // ---------- タグの色の設定画面 ----------
+  let csTag = null;
+  function renderTagSheet() {
+    const tags = allTags();
+    $('tagColorList').innerHTML = tags.length ? tags.map(([t, n]) => `<button class="tcrow" data-ct="${esc(t)}">
+        <i class="sw${tagColor(t) ? '' : ' none'}" style="${tagColor(t) ? `background:${tagColor(t)}` : ''}"></i># ${esc(t)}<span class="sub">${n}件</span></button>`).join('')
+      : '<p>タグがまだありません。メモの編集画面でタグを付けると、ここに並びます。</p>';
+  }
+  function openColor(t) {
+    csTag = t; $('csTitle').textContent = `# ${t} の色`;
+    renderColorSheet(); $('colorSheet').classList.remove('hidden');
+  }
+  function renderColorSheet() {
+    const c = tagColor(csTag);
+    $('swatches').innerHTML = PRESETS.map(p => `<button class="sw${c === p ? ' on' : ''}" data-c="${p}" style="background:${p}" aria-label="${p}"></button>`).join('');
+    $('csPicker').value = c || '#3366E6';
+    if (document.activeElement !== $('csHex')) $('csHex').value = c || '';
+    $('csPreview').innerHTML = `<span class="tag" style="${tagStyle(csTag)}"># ${esc(csTag)}</span>`;
+  }
+  function setTagColor(c) {
+    if (c) tagColors[csTag] = ('#' + HEX_RE.exec(c)[1]).toUpperCase(); else delete tagColors[csTag];
+    lsSet(TC_KEY, JSON.stringify(tagColors));
+    renderColorSheet();
+    if (!$('tagSheet').classList.contains('hidden')) renderTagSheet();
+    if (currentId) renderTags();
+    renderList();
+  }
+  $('swatches').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) setTagColor(b.dataset.c); });
+  $('csPicker').addEventListener('input', e => setTagColor(e.target.value));
+  $('csHex').addEventListener('input', e => { const v = e.target.value.trim(); if (HEX_RE.test(v)) setTagColor(v); });
+  $('csNone').addEventListener('click', () => setTagColor(null));
+  $('csClose').addEventListener('click', () => { $('csHex').blur(); $('colorSheet').classList.add('hidden'); });
+  $('colorSheet').addEventListener('click', e => { if (e.target.id === 'colorSheet') $('colorSheet').classList.add('hidden'); });
+  $('tagColorBtn').addEventListener('click', () => { $('sheet').classList.add('hidden'); renderTagSheet(); $('tagSheet').classList.remove('hidden'); });
+  $('tagColorList').addEventListener('click', e => { const b = e.target.closest('[data-ct]'); if (b) openColor(b.dataset.ct); });
+  $('tagSheetClose').addEventListener('click', () => $('tagSheet').classList.add('hidden'));
+  $('tagSheet').addEventListener('click', e => { if (e.target.id === 'tagSheet') $('tagSheet').classList.add('hidden'); });
   $('suggest').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
   $('suggest').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) addTag(b.dataset.t); });
 
@@ -1514,7 +1631,7 @@
       const ids = new Set(); memos.forEach(m => m.floats.forEach(f => ids.add(f.id)));
       for (const id of ids) { const r = await imgGet(id); if (r) images[id] = { type: r.type, data: bufToB64(r.buf) }; }
     } catch (e) {}
-    const json = JSON.stringify({ app: 'memo', version: 4, exported: d.toISOString(), memos, images, vault: vStored() });   // 金庫は暗号化されたまま
+    const json = JSON.stringify({ app: 'memo', version: 4, exported: d.toISOString(), memos, images, vault: vStored(), tagColors });   // 金庫は暗号化されたまま
     const file = new File([json], name, { type: 'application/json' });
     const done = () => { lsSet(BK_KEY, String(Date.now())); renderBanner(); toast('書き出しました'); };
     try {
@@ -1549,6 +1666,10 @@
         for (const [id, v] of Object.entries(data.images)) {
           try { if (v && v.data) await imgPut(id, { type: v.type || 'image/jpeg', buf: b64ToBuf(v.data) }); } catch (e) {}
         }
+      }
+      if (data.tagColors && typeof data.tagColors === 'object') {   // 今ある色は残して、無いものだけ足す
+        Object.entries(data.tagColors).forEach(([k, v]) => { if (!tagColors[k] && typeof v === 'string' && HEX_RE.test(v)) tagColors[k] = v.toUpperCase(); });
+        lsSet(TC_KEY, JSON.stringify(tagColors));
       }
       let vaultNote = '';
       if (data.vault && data.vault.ct) {
@@ -1706,6 +1827,23 @@
     if (!$('vEditView').classList.contains('hidden')) showView('vaultView');
     if (!$('vaultView').classList.contains('hidden')) renderVault();
   });
+
+  // ---------- キーボード対策 ----------
+  // iPhoneはキーボードが出ると画面全体を上にずらすので、上のボタン列が隠れてしまう。
+  // 見えている範囲（visualViewport）に画面を合わせて、上のボタン列を常に表示する。
+  function fitViewport() {
+    const vv = window.visualViewport; if (!vv) return;
+    document.querySelectorAll('.view').forEach(v => {
+      v.style.top = vv.offsetTop + 'px'; v.style.bottom = 'auto'; v.style.height = vv.height + 'px';
+    });
+  }
+  if (window.visualViewport) {
+    let raf = 0;
+    const onVV = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitViewport); };
+    window.visualViewport.addEventListener('resize', onVV);
+    window.visualViewport.addEventListener('scroll', onVV);
+    fitViewport();
+  }
 
   // ---------- 起動 ----------
   load(); renderList(); gcImages();
