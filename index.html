@@ -164,10 +164,25 @@
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   .ri.drag{background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.16);border-radius:10px;position:relative;z-index:3}
   .ri.drag .grip{color:var(--accent)}
+  /* 折りたたみ（見出しを押すと詳細が開く） */
+  .blk.fold{background:none;border-color:transparent;padding:0 6px 2px}
+  .fhead{display:flex;align-items:flex-start;gap:2px;min-height:40px}
+  .fchev{flex:none;width:30px;height:38px;display:grid;place-items:center;color:var(--muted)}
+  .fchev svg{transition:transform .15s}
+  .fold.open .fchev svg{transform:rotate(90deg)}
+  .ftv{flex:1;min-width:0;font-size:17px;font-weight:600;line-height:1.5;padding:7px 0;cursor:pointer;word-break:break-word;
+    -webkit-user-select:none;user-select:none}
+  .ftv.ph{color:#c4c4c6;font-weight:400}
+  .ftitle{flex:1;min-width:0;border:0;outline:none;background:transparent;font-size:17px;font-weight:600;padding:7px 0}
+  #editView:not(.typing) .fold .ftitle,#editView:not(.typing) .fold .fx{display:none}
+  .fx{margin-top:4px;flex:none}
+  #editView.typing .fold .ftv{display:none}
+  .fbody{display:block;width:calc(100% - 32px);margin:0 0 6px 32px;border:0;border-left:2px solid var(--line);padding:4px 0 4px 12px;
+    font-size:16px;line-height:1.65;resize:none;overflow:hidden;outline:none;background:transparent;word-break:break-word}
   /* 入力していないとき（プレビュー）は、ブロックの見出しや追加ボタンを隠してすっきり見せる */
   #editView:not(.typing) .blk:not(.editing) > .bh,
   #editView:not(.typing) .additem{display:none}
-  #editView:not(.typing) .blk:not(.lst):not(.editing){padding-top:6px}
+  #editView:not(.typing) .blk:not(.lst):not(.fold):not(.editing){padding-top:6px}
   .ci.done .cin{text-decoration:line-through;color:var(--muted)}
   .additem{font-size:14px;color:var(--accent);padding:6px 0 2px 34px}
   .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -328,8 +343,8 @@
       メモ
     </button>
     <span class="status" id="status"></span>
-    <button class="icon-btn tool" id="pasteBtn" aria-label="貼り付け">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5V3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h4"/></svg>
+    <button class="icon-btn tool" id="fdBtn" aria-label="折りたたみを入れる">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5l3 3 3-3"/><path d="M13 8h7M7 14h13M7 18.5h9"/></svg>
     </button>
     <button class="icon-btn tool" id="lsBtn" aria-label="箇条書きを入れる">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="7" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="17" r="1.4" fill="currentColor"/><path d="M10 7h10M10 12h10M10 17h10"/></svg>
@@ -577,6 +592,7 @@
         const items = (Array.isArray(b.items) ? b.items : []).map(i => ({ c: !!(i && i.c), v: String((i && i.v) || '') }));
         return { t: 'check', items: items.length ? items : [{ c: false, v: '' }] };
       }
+      if (b && b.t === 'fold') return { t: 'fold', title: String(b.title || ''), body: String(b.body || ''), open: !!b.open };
       if (b && b.t === 'list') {
         const items = (Array.isArray(b.items) ? b.items : []).map(i => ({ v: String((i && i.v) || '') }));
         return { t: 'list', num: !!b.num, items: items.length ? items : [{ v: '' }] };
@@ -701,11 +717,12 @@
       b.t === 'img' ? '[画像]' :
       b.t === 'check' ? b.items.filter(i => i.v.trim()).map(i => (i.c ? '☑ ' : '☐ ') + i.v).join('\n') :
       b.t === 'list' ? b.items.filter(i => i.v.trim()).map((i, k) => (b.num ? `${k + 1}. ` : '・') + i.v).join('\n') :
+      b.t === 'fold' ? [(b.title || b.body) ? '▼ ' + b.title : '', b.body].filter(Boolean).join('\n') :
       b.rows.filter(r => r.some(v => v.trim())).map(r => r.join(' | ')).join('\n')
     ).join('\n');
   }
   const hasContent = m => m.floats.length > 0 || m.blocks.some(b =>
-    b.t === 'text' ? b.v.trim() : b.t === 'img' ? true : (b.t === 'check' || b.t === 'list') ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim())));
+    b.t === 'text' ? b.v.trim() : b.t === 'img' ? true : b.t === 'fold' ? (b.title.trim() || b.body.trim()) : (b.t === 'check' || b.t === 'list') ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim())));
   const isEmpty = m => !hasContent(m) && !m.tags.length;
   function titleOf(m) {
     const lines = plain(m).split('\n').map(s => s.trim()).filter(Boolean);
@@ -1108,6 +1125,62 @@
     B.innerHTML = m.blocks.map((b, bi) => blockHtml(b, bi, n, opt)).join('') + '<div class="flayer"></div>';
     afterRender(opt);
   }
+  // 箇条書き・チェックリストの1行分
+  function rowHtml(b, bi, it, ii) {
+    const tail = `${clinkHtml(it.v)}${b.items.length > 1 ? GRIP : ''}`;
+    if (b.t === 'list') return `<div class="li ri" data-ii="${ii}">
+            <span class="mk">${b.num ? (ii + 1) + '.' : '•'}</span>
+            <textarea class="cin lin" rows="1" data-bi="${bi}" data-ii="${ii}" enterkeyhint="next">${esc(it.v)}</textarea>${tail}
+          </div>`;
+    return `<div class="ci ri${it.c ? ' done' : ''}" data-ii="${ii}">
+            <button class="cb" data-act="toggle" data-ii="${ii}" aria-label="チェック">${CHECK_SVG}</button>
+            <input class="cin" data-bi="${bi}" data-ii="${ii}" value="${esc(it.v)}" enterkeyhint="next" autocomplete="off">${tail}
+          </div>`;
+  }
+  // 行を足したり消したりしたあと、番号・目印・つまみを付け直す（画面全体は描き直さない）
+  function renumberRows(blk, b) {
+    const rows = [...blk.querySelectorAll('.ri')];
+    rows.forEach((row, k) => {
+      row.dataset.ii = k;
+      row.querySelectorAll('[data-ii]').forEach(el => { el.dataset.ii = k; });
+      const mk = row.querySelector('.mk'); if (mk) mk.textContent = b.num ? (k + 1) + '.' : '•';
+      const g = row.querySelector('.grip');
+      if (rows.length > 1 && !g) row.appendChild(htmlToEl(GRIP));
+      if (rows.length <= 1 && g) g.remove();
+    });
+  }
+  // スクロール位置を動かさずにフォーカスして、見えていなければ少しだけスクロール
+  function focusKeep(el, pos) {
+    const es = $('escroll'), st = es.scrollTop;
+    try { el.focus({ preventScroll: true }); } catch (_) { el.focus(); }
+    if (es.scrollTop !== st) es.scrollTop = st;
+    const p = pos === 'end' ? el.value.length : (pos || 0);
+    try { el.setSelectionRange(p, p); } catch (_) {}
+    const r = el.getBoundingClientRect(), er = es.getBoundingClientRect(), margin = 56;
+    if (r.bottom > er.bottom - margin) es.scrollTop += r.bottom - (er.bottom - margin);
+    else if (r.top < er.top + 8) es.scrollTop -= (er.top + 8) - r.top;
+  }
+  function addRowAfter(bi, ii, focusIt) {   // ii の次に空の行を差し込む
+    const m = cur(), b = m.blocks[bi], blk = B.querySelector(`.blk[data-bi="${bi}"]`);
+    const it = b.t === 'list' ? { v: '' } : { c: false, v: '' };
+    b.items.splice(ii + 1, 0, it); touch();
+    const rows = blk.querySelectorAll('.ri'), row = htmlToEl(rowHtml(b, bi, it, ii + 1));
+    if (rows[ii]) rows[ii].after(row); else blk.querySelector('.additem').before(row);
+    renumberRows(blk, b);
+    const inp = row.querySelector('.cin');
+    if (inp.tagName === 'TEXTAREA') autosize(inp);
+    if (focusIt) focusKeep(inp, 0);
+  }
+  function replaceBlock(bi, focusSel) {   // 1つのブロックだけ描き直す（スクロール位置は動かさない）
+    const m = cur(), old = B.querySelector(`.blk[data-bi="${bi}"]`); if (!old) return renderBlocks();
+    const es = $('escroll'), st = es.scrollTop;
+    const ne = htmlToEl(blockHtml(m.blocks[bi], bi, m.blocks.length, null));
+    old.replaceWith(ne);
+    ne.querySelectorAll('textarea').forEach(autosize);
+    es.scrollTop = st;
+    if (focusSel) { const el = ne.querySelector(focusSel); if (el) focusKeep(el, 'end'); }
+    setTimeout(updTyping, 0);
+  }
   function blockHtml(b, bi, n, opt) {
       if (b.t === 'text') return (opt && opt.edit && opt.edit.bi === bi) ? textEdit(b, bi, n) : textView(b, bi, n);
       if (b.t === 'list') {   // 箇条書き（・ と 1. を切り替えられる）
@@ -1115,23 +1188,27 @@
           <div class="bh"><span>箇条書き</span><span class="bh-r">
             <button class="lmode" data-act="lmode">${b.num ? '1. 番号' : '・ 点'}</button>
             <button class="bx" data-act="delblk" aria-label="箇条書きを削除">×</button></span></div>
-          ${b.items.map((it, ii) => `<div class="li ri" data-ii="${ii}">
-            <span class="mk">${b.num ? (ii + 1) + '.' : '•'}</span>
-            <textarea class="cin lin" rows="1" data-bi="${bi}" data-ii="${ii}" enterkeyhint="next">${esc(it.v)}</textarea>
-            ${clinkHtml(it.v)}${b.items.length > 1 ? GRIP : ''}
-          </div>`).join('')}
+          ${b.items.map((it, ii) => rowHtml(b, bi, it, ii)).join('')}
           <button class="additem" data-act="additem">＋ 項目を追加</button>
         </div>`;
       }
       if (b.t === 'check') {
         return `<div class="blk" data-bi="${bi}">
           <div class="bh"><span>チェックリスト</span><button class="bx" data-act="delblk" aria-label="チェックリストを削除">×</button></div>
-          ${b.items.map((it, ii) => `<div class="ci ri${it.c ? ' done' : ''}" data-ii="${ii}">
-            <button class="cb" data-act="toggle" data-ii="${ii}" aria-label="チェック">${CHECK_SVG}</button>
-            <input class="cin" data-bi="${bi}" data-ii="${ii}" value="${esc(it.v)}" enterkeyhint="next" autocomplete="off">
-            ${clinkHtml(it.v)}${b.items.length > 1 ? GRIP : ''}
-          </div>`).join('')}
+          ${b.items.map((it, ii) => rowHtml(b, bi, it, ii)).join('')}
           <button class="additem" data-act="additem">＋ 項目を追加</button>
+        </div>`;
+      }
+      if (b.t === 'fold') {   // 折りたたみ：見出しを押すと詳細が開く／閉じる
+        const chev = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+        return `<div class="blk fold${b.open ? ' open' : ''}" data-bi="${bi}">
+          <div class="fhead">
+            <button class="fchev" data-act="ftoggle" aria-label="${b.open ? '閉じる' : '開く'}">${chev}</button>
+            <div class="ftv${b.title ? '' : ' ph'}" data-act="ftoggle">${b.title ? esc(b.title) : '見出し（未入力）'}</div>
+            <input class="ftitle" data-bi="${bi}" value="${esc(b.title)}" placeholder="見出し" enterkeyhint="next" autocomplete="off">
+            <button class="bx fx" data-act="delblk" aria-label="折りたたみを削除">×</button>
+          </div>
+          ${b.open ? `<textarea class="fbody" rows="1" data-bi="${bi}" placeholder="詳細を書く">${esc(b.body)}</textarea>` : ''}
         </div>`;
       }
       const w = ensureW(b), tw = w.reduce((a, x) => a + x, 0);
@@ -1144,7 +1221,8 @@
         </div>`;
       }
       return `<div class="blk editing" data-bi="${bi}">
-        <div class="bh"><span>編集中・列名を長押しして左右で幅を変更</span><button class="done" data-act="donetbl">完了</button></div>
+        <div class="bh"><span>編集中・列名を長押しして左右で幅を変更</span><span class="bh-r"><button class="done" data-act="donetbl">完了</button>
+          <button class="bx" data-act="delblk" aria-label="表を削除">×</button></span></div>
         <div class="tscroll"><table class="tedit" style="width:${tw}px">${cg}
           <thead><tr>${w.map((x, c) => `<th data-col="${c}">${colName(c)}</th>`).join('')}</tr></thead>
           <tbody>${b.rows.map((row, r) => `<tr>${row.map((v, c) =>
@@ -1163,10 +1241,10 @@
   B.addEventListener('focusin', updTyping);
   B.addEventListener('focusout', () => setTimeout(updTyping, 0));
   // 見出しのボタンを押した瞬間にキーボードが閉じて、ボタンが消えてしまうのを防ぐ
-  B.addEventListener('pointerdown', e => { if (e.target.closest('.bh button, .additem, .tops button')) e.preventDefault(); });
+  B.addEventListener('pointerdown', e => { if (e.target.closest('.bh button, .additem, .tops button, .fchev, .fx')) e.preventDefault(); });
   function afterRender(opt) {
     setTimeout(updTyping, 0);
-    B.querySelectorAll('textarea.tb, textarea.cell, textarea.lin').forEach(autosize);
+    B.querySelectorAll('textarea.tb, textarea.cell, textarea.lin, textarea.fbody').forEach(autosize);
     fitTables();
     renderFloats();
     updateCount();
@@ -1372,7 +1450,9 @@
     const m = cur(); const t = e.target; if (!m || t.dataset.bi === undefined) return;
     const b = m.blocks[+t.dataset.bi]; if (!b) return;
     if (t.classList.contains('tb')) { b.v = t.value; autosize(t); caretIntoView(t); }
-    else if (t.classList.contains('cin')) { b.items[+t.dataset.ii].v = t.value; if (t.tagName === 'TEXTAREA') autosize(t); }
+    else if (t.classList.contains('ftitle')) { b.title = t.value; const v = t.parentElement.querySelector('.ftv'); v.textContent = t.value || '見出し（未入力）'; v.classList.toggle('ph', !t.value); }
+    else if (t.classList.contains('fbody')) { b.body = t.value; autosize(t); caretIntoView(t); }
+    else if (t.classList.contains('cin')) { b.items[+t.dataset.ii].v = t.value; if (t.tagName === 'TEXTAREA') { autosize(t); caretIntoView(t); } }
     else if (t.classList.contains('cell')) { b.rows[+t.dataset.r][+t.dataset.c] = t.value; autosize(t); }
     touch(); updateCount();
   });
@@ -1383,6 +1463,7 @@
       b.t === 'text' ? b.v :
       b.t === 'check' ? b.items.filter(i => i.v.trim()).map(i => (i.c ? '☑ ' : '☐ ') + i.v).join('\n') :
       b.t === 'list' ? b.items.filter(i => i.v.trim()).map((i, k) => (b.num ? `${k + 1}. ` : '・') + i.v).join('\n') :
+      b.t === 'fold' ? [(b.title || b.body) ? '▼ ' + b.title : '', b.body].filter(Boolean).join('\n') :
       b.t === 'table' ? b.rows.filter(r => r.some(v => v.trim())).map(r => r.join(' | ')).join('\n') : ''
     ).filter(s => s !== '').join('\n').replace(/\s+$/, '');
   }
@@ -1393,6 +1474,7 @@
     m.blocks.forEach(b => {
       if (b.t === 'text') parts.push(...b.v.split('\n'));
       else if (b.t === 'check' || b.t === 'list') b.items.forEach(i => parts.push(i.v));
+      else if (b.t === 'fold') parts.push(b.title, ...b.body.split('\n'));
       else if (b.t === 'table') b.rows.forEach(r => parts.push(r.join('')));
     });
     const total = parts.reduce((a, s) => a + cpLen(s), 0), lines = parts.filter(s => s.trim()).length;
@@ -1483,13 +1565,18 @@
     if (act === 'donetbl') {
       editTbl = null; if (document.activeElement) document.activeElement.blur(); renderBlocks(); return;
     }
+    if (act === 'ftoggle') {
+      b.open = !b.open; touch();
+      const typing = $('editView').classList.contains('typing');
+      replaceBlock(bi, b.open && typing ? '.fbody' : null);   // 入力中に開いたら、そのまま詳細を書ける
+      return;
+    }
     if (act === 'lmode') { b.num = !b.num; touch(); renderBlocks(); return; }
     if (act === 'toggle') {
       const ii = +btn.dataset.ii; b.items[ii].c = !b.items[ii].c;
       btn.parentElement.classList.toggle('done', b.items[ii].c); touch();
     } else if (act === 'additem') {
-      b.items.push(b.t === 'list' ? { v: '' } : { c: false, v: '' }); touch();
-      renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${b.items.length - 1}"]` });
+      addRowAfter(bi, b.items.length - 1, true);
     } else if (act === 'addrow') {
       b.rows.push(b.rows[0].map(() => '')); touch();
       renderBlocks({ sel: `.cell[data-bi="${bi}"][data-r="${b.rows.length - 1}"][data-c="0"]` });
@@ -1501,15 +1588,23 @@
     } else if (act === 'delcol') {
       if (b.rows[0].length > 1) { b.rows.forEach(r => r.pop()); ensureW(b); touch(); renderBlocks(); }
     } else if (act === 'delblk') {
-      const doit = () => { m.blocks.splice(bi, 1); normBlocks(m); caret = null; touch(); renderBlocks(); };
-      const has = b.t === 'img' ? true : (b.t === 'check' || b.t === 'list') ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim()));
-      const ttl = { img: '画像を削除しますか？', check: 'チェックリストを削除しますか？', list: '箇条書きを削除しますか？', table: '表を削除しますか？' }[b.t];
+      const doit = () => { if (b === editTbl) editTbl = null; m.blocks.splice(bi, 1); normBlocks(m); caret = null; touch(); renderBlocks(); };
+      const has = b.t === 'img' ? true : b.t === 'fold' ? !!(b.title.trim() || b.body.trim()) : (b.t === 'check' || b.t === 'list') ? b.items.some(i => i.v.trim()) : b.rows.some(r => r.some(v => v.trim()));
+      const ttl = { img: '画像を削除しますか？', check: 'チェックリストを削除しますか？', list: '箇条書きを削除しますか？', fold: '折りたたみを削除しますか？', table: '表を削除しますか？' }[b.t];
       if (has) showConfirm(ttl, b.t === 'img' ? '' : '中身も一緒に消えます。', '削除する', doit);
       else doit();
     }
   });
 
   // チェックリスト内：Enterで次の項目、空でEnterならリストを抜ける、空でBackspaceなら項目を消す
+  B.addEventListener('keydown', e => {   // 折りたたみの見出しでEnter → 開いて詳細へ
+    const t = e.target;
+    if (!t.classList || !t.classList.contains('ftitle') || e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    const bi = +t.dataset.bi, b = cur().blocks[bi];
+    if (!b.open) { b.open = true; touch(); replaceBlock(bi, '.fbody'); }
+    else { const fb = t.closest('.blk').querySelector('.fbody'); if (fb) focusKeep(fb, 'end'); }
+  });
   B.addEventListener('keydown', e => {
     const t = e.target; if (!t.classList || !t.classList.contains('cin')) return;
     if (e.isComposing || e.keyCode === 229) return;
@@ -1520,15 +1615,14 @@
         b.items.pop();
         if (!(m.blocks[bi + 1] && m.blocks[bi + 1].t === 'text')) m.blocks.splice(bi + 1, 0, { t: 'text', v: '' });
         touch(); renderBlocks({ edit: { bi: bi + 1, pos: 0 } });
-      } else {
-        b.items.splice(ii + 1, 0, b.t === 'list' ? { v: '' } : { c: false, v: '' }); touch();
-        renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${ii + 1}"]` });
-      }
+      } else addRowAfter(bi, ii, true);
     } else if (e.key === 'Backspace' && !t.value && t.selectionStart === 0) {
       e.preventDefault();
       if (b.items.length > 1) {
+        const blk = t.closest('.blk'), rows = blk.querySelectorAll('.ri'), to = rows[Math.max(0, ii - 1)] === rows[ii] ? rows[1] : rows[Math.max(0, ii - 1)];
         b.items.splice(ii, 1); touch();
-        renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${Math.max(0, ii - 1)}"]`, pos: 'end' });
+        focusKeep(to.querySelector('.cin'), ii > 0 ? 'end' : 0);   // 先に隣へフォーカスを移してから消す（キーボードを閉じない）
+        rows[ii].remove(); renumberRows(blk, b);
       } else {
         m.blocks.splice(bi, 1); normBlocks(m); touch();
         const prev = m.blocks[bi - 1];
@@ -1542,6 +1636,7 @@
     rememberCaret();
     const nb = kind === 'check' ? { t: 'check', items: [{ c: false, v: '' }] }
              : kind === 'list' ? { t: 'list', num: false, items: [{ v: '' }] }
+             : kind === 'fold' ? { t: 'fold', title: '', body: '', open: true }
              : { t: 'table', rows: [['', '', ''], ['', '', ''], ['', '', '']], w: [COL_DEF, COL_DEF, COL_DEF] };
     const bi = (caret && m.blocks[caret.bi]) ? caret.bi : m.blocks.length - 1;
     const b = m.blocks[bi];
@@ -1555,47 +1650,9 @@
     normBlocks(m);
     const ni = m.blocks.indexOf(nb); caret = { bi: ni, pos: null }; touch();
     editTbl = kind === 'table' ? nb : null;
-    renderBlocks({ sel: (kind === 'check' || kind === 'list') ? `.cin[data-bi="${ni}"][data-ii="0"]` : `.cell[data-bi="${ni}"][data-r="0"][data-c="0"]` });
+    if (kind === 'fold') $('editView').classList.add('typing');   // 見出しの入力欄を表示してからフォーカス
+    renderBlocks({ sel: kind === 'fold' ? `.ftitle[data-bi="${ni}"]` : (kind === 'check' || kind === 'list') ? `.cin[data-bi="${ni}"][data-ii="0"]` : `.cell[data-bi="${ni}"][data-r="0"][data-c="0"]` });
   }
-  // ---------- 貼り付けボタン（キーボードの長押しメニューを使わずに貼る） ----------
-  const PASTE_OK = el => el && ((B.contains(el) && el.classList && (el.classList.contains('tb') || el.classList.contains('cin') || el.classList.contains('cell'))) || el.id === 'tagInput');
-  async function pasteFromClipboard() {
-    const m = cur(); if (!m) return;
-    let el = document.activeElement;
-    const target = PASTE_OK(el) ? el : null;
-    let text = '';
-    try { text = await navigator.clipboard.readText(); }
-    catch (e) { toast('クリップボードを読めませんでした'); return; }
-    text = (text || '').replace(/\r\n?/g, '\n');
-    if (!text) { toast('コピーされた文字がありません'); return; }
-    el = target && target.isConnected ? target : null;
-    if (!el) {   // 何も選んでいないときは、最後にカーソルがあった場所（なければ最後の文章の末尾）へ
-      const bi = (caret && m.blocks[caret.bi] && m.blocks[caret.bi].t === 'text') ? caret.bi : m.blocks.length - 1;
-      const pos = (caret && caret.bi === bi && caret.pos != null) ? caret.pos : 'end';
-      el = B.querySelector(`textarea.tb[data-bi="${bi}"]`);
-      if (el) focusText(el, pos); else { editText(bi, pos); el = B.querySelector(`textarea.tb[data-bi="${bi}"]`); }
-      if (!el) return;
-    }
-    // チェックリストに複数行を貼ったら、1行ずつ項目にする
-    if (el.classList.contains('cin') && text.includes('\n')) {
-      const lines = text.split('\n').filter(l => l.trim());
-      const bi = +el.dataset.bi, ii = +el.dataset.ii, b = m.blocks[bi];
-      const before = el.value.slice(0, el.selectionStart), after = el.value.slice(el.selectionEnd);
-      const extra = lines.slice(1).map(v => ({ c: false, v }));
-      b.items[ii].v = before + (lines[0] || '') + (extra.length ? '' : after);
-      if (extra.length) extra[extra.length - 1].v += after;
-      b.items.splice(ii + 1, 0, ...extra);
-      touch(); renderBlocks({ sel: `.cin[data-bi="${bi}"][data-ii="${ii + extra.length}"]`, pos: 'end' });
-      toast(`${lines.length}項目を貼り付けました`); return;
-    }
-    const t = (el.classList.contains('cin') || el.id === 'tagInput') ? text.replace(/\n+/g, ' ') : text;
-    el.setRangeText(t, el.selectionStart, el.selectionEnd, 'end');
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    toast(`${cpLen(t).toLocaleString()}文字を貼り付けました`);
-  }
-  $('pasteBtn').addEventListener('pointerdown', e => { e.preventDefault(); rememberCaret(); });   // キーボードとカーソル位置を保つ
-  $('pasteBtn').addEventListener('click', pasteFromClipboard);
-
   // 画像：ボタンから写真を選ぶ／貼り付け（対応している場合）
   async function addImages(files) {
     files = [...files].filter(f => f && f.type && f.type.startsWith('image/'));
@@ -1624,7 +1681,7 @@
   });
   $('viewer').addEventListener('click', () => $('viewer').classList.add('hidden'));
 
-  [['ckBtn', 'check'], ['lsBtn', 'list'], ['tbBtn', 'table']].forEach(([id, kind]) => {
+  [['fdBtn', 'fold'], ['ckBtn', 'check'], ['lsBtn', 'list'], ['tbBtn', 'table']].forEach(([id, kind]) => {
     $(id).addEventListener('pointerdown', e => e.preventDefault()); // キーボードを閉じない
     $(id).addEventListener('click', () => insertBlock(kind));
   });
@@ -1962,7 +2019,7 @@
   // ---------- キーボード対策 ----------
   // iPhoneはキーボードが出ると画面全体を上にずらすので、上のボタン列が隠れてしまう。
   // 見えている範囲（visualViewport）に画面を合わせて、上のボタン列を常に表示する。
-  const APP_VER = 19;
+  const APP_VER = 22;
   $('appVer').textContent = `バージョン ${APP_VER}`;
   const ES = $('escroll');
   // ページ全体は絶対に動かさず、アプリの高さを「キーボードを除いた見えている高さ」に合わせる

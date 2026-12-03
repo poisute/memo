@@ -4,7 +4,7 @@
 // 動き方：起動するときは、まずiPhoneの中に保存してある版ですぐに開く。
 // 同時に裏でネットから最新版を確認して保存しておき、次に開いたときからそれを使う。
 // （電波が弱い場所でも、ネットの応答を待たずに一瞬で起動できる）
-const CACHE = 'memo-v19';
+const CACHE = 'memo-v22';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
